@@ -1,0 +1,109 @@
+spring:
+  main:
+    allow-bean-definition-overriding: true
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      password: pulsepay_redis_secret
+      timeout: 3000ms
+      lettuce:
+        pool:
+          max-active: 8
+          max-idle: 4
+          min-idle: 1
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: auth-service
+              uri: lb://pulsepay-user-service
+              predicates:
+                - Path=/api/v1/auth/**
+            - id: account-service
+              uri: lb://pulsepay-account-service
+              predicates:
+                - Path=/api/v1/accounts/**
+            - id: kyc-service
+              uri: lb://pulsepay-kyc-service
+              predicates:
+                - Path=/api/v1/kyc/**
+            - id: notification-service
+              uri: lb://pulsepay-notification-service
+              predicates:
+                - Path=/api/v1/notifications/**
+            - id: fraud-service
+              uri: lb://pulsepay-fraud-service
+              predicates:
+                - Path=/api/v1/fraud/**
+            - id: audit-service
+              uri: lb://pulsepay-audit-service
+              predicates:
+                - Path=/api/v1/audit/**
+            - id: analytics-service
+              uri: lb://pulsepay-analytics-service
+              predicates:
+                - Path=/api/v1/analytics/**
+            - id: transaction-service
+              uri: lb://pulsepay-transaction-service
+              predicates:
+                - Path=/api/v1/transactions/**
+            - id: user-service
+              uri: lb://pulsepay-user-service
+              predicates:
+                - Path=/api/v1/users/**
+            - id: user-service-welcome
+              uri: lb://pulsepay-user-service
+              predicates:
+                - Path=/api/v1/user/welcome
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowedOrigins:
+              - "http://localhost:3000"
+              - "http://localhost:5173"
+            allowedMethods:
+              - GET
+              - POST
+              - PUT
+              - DELETE
+              - OPTIONS
+            allowedHeaders: "*"
+            allowCredentials: true
+            maxAge: 3600
+
+jwt:
+  secret: ${JWT_SECRET:dGVzdC1kZXYtand0LXNlY3JldC1rZXktZm9yLWxvY2FsLWRldmVsb3BtZW50LW9ubHk=}
+  expiration: 86400000
+
+management:
+#  tracing:
+#    sampling:
+#      probability: 1.0
+#  zipkin:
+#    tracing:
+#      endpoint: http://localhost:9411/api/v2/spans
+  endpoints:
+    web:
+      exposure:
+        include: "*"
+  endpoint:
+    health:
+      show-details: always
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://eurekauser:eurekapass@localhost:8761/eureka/
+    fetch-registry: true
+    register-with-eureka: true
+  instance:
+    prefer-ip-address: true
+
+logging:
+  level:
+    org.springframework.cloud.gateway: DEBUG
+    org.springframework.cloud.gateway.route: TRACE
+    com.pulsepay: DEBUG
+    reactor.netty: DEBUG

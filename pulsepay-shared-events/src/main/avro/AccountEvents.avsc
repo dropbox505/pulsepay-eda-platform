@@ -1,0 +1,611 @@
+[
+  {
+    "type": "record",
+    "name": "AccountOpenedEvent",
+    "namespace": "com.pulsepay.events",
+    "doc": "Emitted by the account-service when a new bank account is successfully opened.",
+    "fields": [
+      { "name": "eventId",        "type": "string", "doc": "Unique UUID for this event instance." },
+      { "name": "eventType",      "type": "string", "default": "AccountOpenedEvent" },
+      { "name": "accountId",      "type": "string" },
+      { "name": "customerId",     "type": "string" },
+      { "name": "accountNumber",  "type": "string" },
+      {
+        "name": "accountType",
+        "type": {
+          "type": "enum",
+          "name": "AccountType",
+          "symbols": ["SAVINGS", "CHECKING", "CURRENT"]
+        }
+      },
+      { "name": "customerName",   "type": "string" },
+      { "name": "email",          "type": "string" },
+      { "name": "phone",          "type": "string" },
+      { "name": "initialDeposit", "type": "double" },
+      { "name": "currency",       "type": "string" },
+      { "name": "timestamp",      "type": { "type": "long", "logicalType": "timestamp-millis" } },
+      { "name": "correlationId",  "type": "string" },
+      { "name": "version",        "type": "int", "default": 1 }
+    ]
+  },
+  {
+    "type": "record",
+    "name": "AccountStatusChangedEvent",
+    "namespace": "com.pulsepay.events",
+    "doc": "Emitted by the account-service when an account's status transitions.",
+    "fields": [
+      { "name": "eventId",        "type": "string" },
+      { "name": "eventType",      "type": "string", "default": "AccountStatusChangedEvent" },
+      { "name": "accountId",      "type": "string" },
+      { "name": "customerId",     "type": "string" },
+      {
+        "name": "previousStatus",
+        "type": {
+          "type": "enum",
+          "name": "AccountStatus",
+          "symbols": ["PENDING_KYC", "ACTIVE", "SUSPENDED", "CLOSED"]
+        }
+      },
+      { "name": "newStatus",      "type": "AccountStatus" },
+      { "name": "reason",         "type": "string" },
+      { "name": "changedBy",      "type": "string" },
+      { "name": "timestamp",      "type": { "type": "long", "logicalType": "timestamp-millis" } },
+      { "name": "correlationId",  "type": "string" },
+      { "name": "version",        "type": "int", "default": 1 }
+    ]
+  },
+  {
+    "type": "record",
+    "name": "AccountClosedEvent",
+    "namespace": "com.pulsepay.events",
+    "doc": "Emitted by the account-service when an account is permanently closed.",
+    "fields": [
+      { "name": "eventId",        "type": "string" },
+      { "name": "eventType",      "type": "string", "default": "AccountClosedEvent" },
+      { "name": "accountId",      "type": "string" },
+      { "name": "customerId",     "type": "string" },
+      { "name": "closureReason",  "type": "string" },
+      { "name": "closedBy",       "type": "string" },
+      { "name": "finalBalance",   "type": "double" },
+      { "name": "timestamp",      "type": { "type": "long", "logicalType": "timestamp-millis" } },
+      { "name": "correlationId",  "type": "string" },
+      { "name": "version",        "type": "int", "default": 1 }
+    ]
+  },
+  {
+    "type": "record",
+    "name": "AccountSuspendedEvent",
+    "namespace": "com.pulsepay.events",
+    "doc": "Emitted by the account-service when an account is temporarily suspended.",
+    "fields": [
+      { "name": "eventId",                 "type": "string" },
+      { "name": "eventType",               "type": "string", "default": "AccountSuspendedEvent" },
+      { "name": "accountId",               "type": "string" },
+      { "name": "customerId",              "type": "string" },
+      { "name": "suspensionReason",        "type": "string" },
+      { "name": "suspendedBy",             "type": "string" },
+      { "name": "expectedResolutionDate",  "type": "string", "default": "" },
+      { "name": "timestamp",               "type": { "type": "long", "logicalType": "timestamp-millis" } },
+      { "name": "correlationId",           "type": "string" },
+      { "name": "version",                 "type": "int", "default": 1 }
+    ]
+  },
+  {
+    "type": "record",
+    "name": "AccountBalanceUpdatedEvent",
+    "namespace": "com.pulsepay.events",
+    "doc": "Emitted by the account-service whenever the account balance changes.",
+    "fields": [
+      { "name": "eventId",          "type": "string" },
+      { "name": "eventType",        "type": "string", "default": "AccountBalanceUpdatedEvent" },
+      { "name": "accountId",        "type": "string" },
+      { "name": "customerId",       "type": "string" },
+      { "name": "previousBalance",  "type": "double" },
+      { "name": "newBalance",       "type": "double" },
+      { "name": "changeAmount",     "type": "double" },
+      { "name": "transactionType",  "type": "string" },
+      { "name": "timestamp",        "type": { "type": "long", "logicalType": "timestamp-millis" } },
+      { "name": "correlationId",    "type": "string" },
+      { "name": "version",          "type": "int", "default": 1 }
+    ]
+  },
+  {
+    "type": "record",
+    "name": "CustomerRegisteredEvent",
+    "namespace": "com.pulsepay.events",
+    "doc": "Emitted by the customer-service when a new customer completes registration.",
+    "fields": [
+      { "name": "eventId",       "type": "string" },
+      { "name": "eventType",     "type": "string", "default": "CustomerRegisteredEvent" },
+      { "name": "customerId",    "type": "string" },
+      { "name": "firstName",     "type": "string" },
+      { "name": "lastName",      "type": "string" },
+      { "name": "email",         "type": "string" },
+      { "name": "phone",         "type": "string" },
+      { "name": "nationalId",    "type": "string" },
+      { "name": "timestamp",     "type": { "type": "long", "logicalType": "timestamp-millis" } },
+      { "name": "correlationId", "type": "string" },
+      { "name": "version",       "type": "int", "default": 1 }
+    ]
+  },
+  {
+    "type": "record",
+    "name": "CustomerProfileUpdatedEvent",
+    "namespace": "com.pulsepay.events",
+    "doc": "Emitted by the customer-service when customer profile fields are modified.",
+    "fields": [
+      { "name": "eventId",        "type": "string" },
+      { "name": "eventType",      "type": "string", "default": "CustomerProfileUpdatedEvent" },
+      { "name": "customerId",     "type": "string" },
+      {
+        "name": "updatedFields",
+        "type": { "type": "map", "values": "string" },
+        "default": {},
+        "doc": "Map of field name to new value for each changed profile field."
+      },
+      { "name": "updatedBy",      "type": "string" },
+      { "name": "timestamp",      "type": { "type": "long", "logicalType": "timestamp-millis" } },
+      { "name": "correlationId",  "type": "string" },
+      { "name": "version",        "type": "int", "default": 1 }
+    ]
+  },
+  {
+    "type": "record",
+    "name": "CustomerLoginEvent",
+    "namespace": "com.pulsepay.events",
+    "doc": "Emitted by the auth-service on every customer login attempt.",
+    "fields": [
+      { "name": "eventId",     "type": "string" },
+      { "name": "eventType",   "type": "string", "default": "CustomerLoginEvent" },
+      { "name": "customerId",  "type": "string" },
+      { "name": "ipAddress",   "type": "string" },
+      { "name": "deviceInfo",  "type": "string", "default": "" },
+      {
+        "name": "loginStatus",
+        "type": {
+          "type": "enum",
+          "name": "LoginStatus",
+          "symbols": ["SUCCESS", "FAILED", "LOCKED"]
+        }
+      },
+      { "name": "timestamp",     "type": { "type": "long", "logicalType": "timestamp-millis" } },
+      { "name": "correlationId", "type": "string" },
+      { "name": "version",       "type": "int", "default": 1 }
+    ]
+  },
+  {
+    "type": "record",
+    "name": "CustomerOtpSentEvent",
+    "namespace": "com.pulsepay.events",
+    "doc": "Emitted when an OTP is dispatched to a customer.",
+    "fields": [
+      { "name": "eventId",       "type": "string" },
+      { "name": "eventType",     "type": "string", "default": "CustomerOtpSentEvent" },
+      { "name": "customerId",    "type": "string" },
+      { "name": "phone",         "type": "string" },
+      { "name": "purpose",       "type": "string", "doc": "e.g. LOGIN, TRANSACTION_CONFIRM, PASSWORD_RESET" },
+      { "name": "channel",       "type": "string", "default": "SMS" },
+      { "name": "timestamp",     "type": { "type": "long", "logicalType": "timestamp-millis" } },
+      { "name": "correlationId", "type": "string" },
+      { "name": "version",       "type": "int", "default": 1 }
+    ]
+  },
+  {
+    "type": "record",
+    "name": "KycInitiatedEvent",
+    "namespace": "com.pulsepay.events",
+    "doc": "Emitted by the kyc-service when KYC verification begins for an account.",
+    "fields": [
+      { "name": "eventId",       "type": "string" },
+      { "name": "eventType",     "type": "string", "default": "KycInitiatedEvent" },
+      { "name": "kycId",         "type": "string" },
+      { "name": "accountId",     "type": "string" },
+      { "name": "customerId",    "type": "string" },
+      { "name": "initiatedBy",   "type": "string" },
+      { "name": "timestamp",     "type": { "type": "long", "logicalType": "timestamp-millis" } },
+      { "name": "correlationId", "type": "string" },
+      { "name": "version",       "type": "int", "default": 1 }
+    ]
+  },
+  {
+    "type": "record",
+    "name": "AccountKycCompletedEvent",
+    "namespace": "com.pulsepay.events",
+    "doc": "Emitted by the kyc-service once KYC verification has reached a terminal state.",
+    "fields": [
+      { "name": "eventId",    "type": "string" },
+      { "name": "eventType",  "type": "string", "default": "AccountKycCompletedEvent" },
+      { "name": "accountId",  "type": "string" },
+      { "name": "customerId", "type": "string" },
+      {
+        "name": "kycStatus",
+        "type": {
+          "type": "enum",
+          "name": "KycStatus",
+          "symbols": ["PENDING", "IN_PROGRESS", "APPROVED", "REJECTED", "MANUAL_REVIEW"]
+        }
+      },
+      { "name": "riskScore",           "type": "int", "doc": "0-100 risk score assigned by the KYC engine." },
+      {
+        "name": "verificationDetails",
+        "type": { "type": "map", "values": "string" },
+        "default": {}
+      },
+      { "name": "timestamp",     "type": { "type": "long", "logicalType": "timestamp-millis" } },
+      { "name": "correlationId", "type": "string" },
+      { "name": "version",       "type": "int", "default": 1 }
+    ]
+  },
+  {
+    "type": "record",
+    "name": "KycDocumentUploadedEvent",
+    "namespace": "com.pulsepay.events",
+    "doc": "Emitted by the kyc-service when a supporting document is uploaded.",
+    "fields": [
+      { "name": "eventId",       "type": "string" },
+      { "name": "eventType",     "type": "string", "default": "KycDocumentUploadedEvent" },
+      { "name": "kycId",         "type": "string" },
+      { "name": "accountId",     "type": "string" },
+      { "name": "customerId",    "type": "string" },
+      { "name": "documentType",  "type": "string" },
+      { "name": "documentUrl",   "type": "string" },
+      { "name": "uploadedAt",    "type": { "type": "long", "logicalType": "timestamp-millis" } },
+      { "name": "timestamp",     "type": { "type": "long", "logicalType": "timestamp-millis" } },
+      { "name": "correlationId", "type": "string" },
+      { "name": "version",       "type": "int", "default": 1 }
+    ]
+  },
+  {
+    "type": "record",
+    "name": "KycManualReviewRequestedEvent",
+    "namespace": "com.pulsepay.events",
+    "doc": "Emitted by the kyc-service when automated checks require human review.",
+    "fields": [
+      { "name": "eventId",         "type": "string" },
+      { "name": "eventType",       "type": "string", "default": "KycManualReviewRequestedEvent" },
+      { "name": "kycId",           "type": "string" },
+      { "name": "accountId",       "type": "string" },
+      { "name": "customerId",      "type": "string" },
+      { "name": "requestReason",   "type": "string" },
+      { "name": "assignedTo",      "type": "string", "default": "" },
+      {
+        "name": "priority",
+        "type": {
+          "type": "enum",
+          "name": "ReviewPriority",
+          "symbols": ["LOW", "MEDIUM", "HIGH", "CRITICAL"]
+        }
+      },
+      { "name": "timestamp",     "type": { "type": "long", "logicalType": "timestamp-millis" } },
+      { "name": "correlationId", "type": "string" },
+      { "name": "version",       "type": "int", "default": 1 }
+    ]
+  },
+  {
+    "type": "record",
+    "name": "AccountFraudCheckedEvent",
+    "namespace": "com.pulsepay.events",
+    "doc": "Emitted by the fraud-service after the real-time fraud assessment completes.",
+    "fields": [
+      { "name": "eventId",    "type": "string" },
+      { "name": "eventType",  "type": "string", "default": "AccountFraudCheckedEvent" },
+      { "name": "accountId",  "type": "string" },
+      { "name": "customerId", "type": "string" },
+      { "name": "fraudScore", "type": "double", "doc": "0.0-1.0 probability of fraud." },
+      {
+        "name": "fraudStatus",
+        "type": {
+          "type": "enum",
+          "name": "FraudStatus",
+          "symbols": ["CLEAN", "SUSPICIOUS", "FRAUDULENT"]
+        }
+      },
+      {
+        "name": "riskFactors",
+        "type": { "type": "array", "items": "string" },
+        "default": []
+      },
+      { "name": "timestamp",     "type": { "type": "long", "logicalType": "timestamp-millis" } },
+      { "name": "correlationId", "type": "string" },
+      { "name": "version",       "type": "int", "default": 1 }
+    ]
+  },
+  {
+    "type": "record",
+    "name": "FraudAlertRaisedEvent",
+    "namespace": "com.pulsepay.events",
+    "doc": "Emitted by the fraud-service when a fraud alert is raised for an account.",
+    "fields": [
+      { "name": "eventId",      "type": "string" },
+      { "name": "eventType",    "type": "string", "default": "FraudAlertRaisedEvent" },
+      { "name": "fraudAlertId", "type": "string" },
+      { "name": "accountId",    "type": "string" },
+      { "name": "customerId",   "type": "string" },
+      { "name": "alertType",    "type": "string" },
+      {
+        "name": "severity",
+        "type": {
+          "type": "enum",
+          "name": "AlertSeverity",
+          "symbols": ["LOW", "MEDIUM", "HIGH", "CRITICAL"]
+        }
+      },
+      { "name": "description",   "type": "string" },
+      { "name": "timestamp",     "type": { "type": "long", "logicalType": "timestamp-millis" } },
+      { "name": "correlationId", "type": "string" },
+      { "name": "version",       "type": "int", "default": 1 }
+    ]
+  },
+  {
+    "type": "record",
+    "name": "FraudCaseCreatedEvent",
+    "namespace": "com.pulsepay.events",
+    "doc": "Emitted by the fraud-service when a formal fraud investigation case is opened.",
+    "fields": [
+      { "name": "eventId",      "type": "string" },
+      { "name": "eventType",    "type": "string", "default": "FraudCaseCreatedEvent" },
+      { "name": "fraudCaseId",  "type": "string" },
+      { "name": "accountId",    "type": "string" },
+      { "name": "customerId",   "type": "string" },
+      { "name": "fraudScore",   "type": "double" },
+      {
+        "name": "riskFactors",
+        "type": { "type": "array", "items": "string" },
+        "default": []
+      },
+      { "name": "caseStatus",    "type": "string", "default": "OPEN" },
+      { "name": "assignedTo",    "type": "string", "default": "" },
+      { "name": "timestamp",     "type": { "type": "long", "logicalType": "timestamp-millis" } },
+      { "name": "correlationId", "type": "string" },
+      { "name": "version",       "type": "int", "default": 1 }
+    ]
+  },
+  {
+    "type": "record",
+    "name": "TransactionInitiatedEvent",
+    "namespace": "com.pulsepay.events",
+    "doc": "Emitted by the transaction-service when a new transaction request is accepted.",
+    "fields": [
+      { "name": "eventId",               "type": "string" },
+      { "name": "eventType",             "type": "string", "default": "TransactionInitiatedEvent" },
+      { "name": "transactionId",         "type": "string" },
+      { "name": "accountId",             "type": "string" },
+      { "name": "customerId",            "type": "string" },
+      { "name": "amount",                "type": "double" },
+      { "name": "currency",              "type": "string" },
+      { "name": "transactionType",       "type": "string" },
+      { "name": "destinationAccountId",  "type": "string", "default": "" },
+      { "name": "timestamp",             "type": { "type": "long", "logicalType": "timestamp-millis" } },
+      { "name": "correlationId",         "type": "string" },
+      { "name": "version",               "type": "int", "default": 1 }
+    ]
+  },
+  {
+    "type": "record",
+    "name": "TransactionCompletedEvent",
+    "namespace": "com.pulsepay.events",
+    "doc": "Emitted by the transaction-service when a transaction settles successfully.",
+    "fields": [
+      { "name": "eventId",         "type": "string" },
+      { "name": "eventType",       "type": "string", "default": "TransactionCompletedEvent" },
+      { "name": "transactionId",   "type": "string" },
+      { "name": "accountId",       "type": "string" },
+      { "name": "customerId",      "type": "string" },
+      { "name": "amount",          "type": "double" },
+      { "name": "currency",        "type": "string" },
+      { "name": "completedAt",     "type": { "type": "long", "logicalType": "timestamp-millis" } },
+      { "name": "newBalance",      "type": "double" },
+      { "name": "timestamp",       "type": { "type": "long", "logicalType": "timestamp-millis" } },
+      { "name": "correlationId",   "type": "string" },
+      { "name": "version",         "type": "int", "default": 1 }
+    ]
+  },
+  {
+    "type": "record",
+    "name": "TransactionFailedEvent",
+    "namespace": "com.pulsepay.events",
+    "doc": "Emitted by the transaction-service when a transaction cannot be processed.",
+    "fields": [
+      { "name": "eventId",         "type": "string" },
+      { "name": "eventType",       "type": "string", "default": "TransactionFailedEvent" },
+      { "name": "transactionId",   "type": "string" },
+      { "name": "accountId",       "type": "string" },
+      { "name": "customerId",      "type": "string" },
+      { "name": "amount",          "type": "double" },
+      { "name": "failureReason",   "type": "string" },
+      { "name": "errorCode",       "type": "string", "default": "" },
+      { "name": "timestamp",       "type": { "type": "long", "logicalType": "timestamp-millis" } },
+      { "name": "correlationId",   "type": "string" },
+      { "name": "version",         "type": "int", "default": 1 }
+    ]
+  },
+  {
+    "type": "record",
+    "name": "TransactionReversedEvent",
+    "namespace": "com.pulsepay.events",
+    "doc": "Emitted by the transaction-service when a previously completed transaction is reversed.",
+    "fields": [
+      { "name": "eventId",         "type": "string" },
+      { "name": "eventType",       "type": "string", "default": "TransactionReversedEvent" },
+      { "name": "transactionId",   "type": "string" },
+      { "name": "accountId",       "type": "string" },
+      { "name": "customerId",      "type": "string" },
+      { "name": "amount",          "type": "double" },
+      { "name": "reversalReason",  "type": "string" },
+      { "name": "reversedAt",      "type": { "type": "long", "logicalType": "timestamp-millis" } },
+      { "name": "timestamp",       "type": { "type": "long", "logicalType": "timestamp-millis" } },
+      { "name": "correlationId",   "type": "string" },
+      { "name": "version",         "type": "int", "default": 1 }
+    ]
+  },
+  {
+    "type": "record",
+    "name": "NotificationEvent",
+    "namespace": "com.pulsepay.events",
+    "doc": "Generic notification request published to the notification-service.",
+    "fields": [
+      { "name": "eventId",    "type": "string" },
+      { "name": "eventType",  "type": "string", "default": "NotificationEvent" },
+      { "name": "accountId",  "type": "string" },
+      { "name": "customerId", "type": "string" },
+      {
+        "name": "notificationType",
+        "type": {
+          "type": "enum",
+          "name": "NotificationType",
+          "symbols": ["EMAIL", "SMS", "PUSH"]
+        }
+      },
+      { "name": "subject",       "type": "string" },
+      { "name": "message",       "type": "string" },
+      { "name": "recipient",     "type": "string" },
+      { "name": "timestamp",     "type": { "type": "long", "logicalType": "timestamp-millis" } },
+      { "name": "correlationId", "type": "string" },
+      { "name": "version",       "type": "int", "default": 1 }
+    ]
+  },
+  {
+    "type": "record",
+    "name": "NotificationDeliveredEvent",
+    "namespace": "com.pulsepay.events",
+    "doc": "Emitted by the notification-service upon successful delivery confirmation.",
+    "fields": [
+      { "name": "eventId",          "type": "string" },
+      { "name": "eventType",        "type": "string", "default": "NotificationDeliveredEvent" },
+      { "name": "notificationId",   "type": "string" },
+      { "name": "accountId",        "type": "string" },
+      { "name": "customerId",       "type": "string" },
+      { "name": "notificationType", "type": "NotificationType" },
+      { "name": "deliveredAt",      "type": { "type": "long", "logicalType": "timestamp-millis" } },
+      { "name": "provider",         "type": "string", "default": "" },
+      { "name": "timestamp",        "type": { "type": "long", "logicalType": "timestamp-millis" } },
+      { "name": "correlationId",    "type": "string" },
+      { "name": "version",          "type": "int", "default": 1 }
+    ]
+  },
+  {
+    "type": "record",
+    "name": "NotificationFailedEvent",
+    "namespace": "com.pulsepay.events",
+    "doc": "Emitted by the notification-service when a notification cannot be delivered.",
+    "fields": [
+      { "name": "eventId",          "type": "string" },
+      { "name": "eventType",        "type": "string", "default": "NotificationFailedEvent" },
+      { "name": "notificationId",   "type": "string" },
+      { "name": "accountId",        "type": "string" },
+      { "name": "customerId",       "type": "string" },
+      { "name": "notificationType", "type": "NotificationType" },
+      { "name": "failureReason",    "type": "string" },
+      { "name": "retryCount",       "type": "int", "default": 0 },
+      { "name": "timestamp",        "type": { "type": "long", "logicalType": "timestamp-millis" } },
+      { "name": "correlationId",    "type": "string" },
+      { "name": "version",          "type": "int", "default": 1 }
+    ]
+  },
+  {
+    "type": "record",
+    "name": "AuthLoginSuccessEvent",
+    "namespace": "com.pulsepay.events",
+    "doc": "Emitted by the auth-service on a successful authentication.",
+    "fields": [
+      { "name": "eventId",      "type": "string" },
+      { "name": "eventType",    "type": "string", "default": "AuthLoginSuccessEvent" },
+      { "name": "customerId",   "type": "string" },
+      { "name": "ipAddress",    "type": "string" },
+      { "name": "deviceInfo",   "type": "string", "default": "" },
+      { "name": "tokenExpiry",  "type": "long", "doc": "Epoch millis when the issued token expires." },
+      { "name": "timestamp",    "type": { "type": "long", "logicalType": "timestamp-millis" } },
+      { "name": "correlationId","type": "string" },
+      { "name": "version",      "type": "int", "default": 1 }
+    ]
+  },
+  {
+    "type": "record",
+    "name": "AuthLoginFailedEvent",
+    "namespace": "com.pulsepay.events",
+    "doc": "Emitted by the auth-service on a failed authentication attempt.",
+    "fields": [
+      { "name": "eventId",        "type": "string" },
+      { "name": "eventType",      "type": "string", "default": "AuthLoginFailedEvent" },
+      { "name": "identifier",     "type": "string", "doc": "Username, email, or masked identifier." },
+      { "name": "ipAddress",      "type": "string" },
+      { "name": "attemptCount",   "type": "int", "default": 1 },
+      { "name": "failureReason",  "type": "string" },
+      { "name": "timestamp",      "type": { "type": "long", "logicalType": "timestamp-millis" } },
+      { "name": "correlationId",  "type": "string" },
+      { "name": "version",        "type": "int", "default": 1 }
+    ]
+  },
+  {
+    "type": "record",
+    "name": "AuthSuspiciousActivityEvent",
+    "namespace": "com.pulsepay.events",
+    "doc": "Emitted by the auth-service when anomalous authentication behaviour is detected.",
+    "fields": [
+      { "name": "eventId",      "type": "string" },
+      { "name": "eventType",    "type": "string", "default": "AuthSuspiciousActivityEvent" },
+      { "name": "customerId",   "type": "string", "default": "" },
+      { "name": "ipAddress",    "type": "string" },
+      { "name": "activityType", "type": "string" },
+      {
+        "name": "riskLevel",
+        "type": {
+          "type": "enum",
+          "name": "RiskLevel",
+          "symbols": ["LOW", "MEDIUM", "HIGH", "CRITICAL"]
+        }
+      },
+      { "name": "description",   "type": "string" },
+      { "name": "timestamp",     "type": { "type": "long", "logicalType": "timestamp-millis" } },
+      { "name": "correlationId", "type": "string" },
+      { "name": "version",       "type": "int", "default": 1 }
+    ]
+  },
+  {
+    "type": "record",
+    "name": "SagaAccountOpeningCompletedEvent",
+    "namespace": "com.pulsepay.events",
+    "doc": "Emitted by the account-opening saga orchestrator when all saga steps succeed.",
+    "fields": [
+      { "name": "eventId",          "type": "string" },
+      { "name": "eventType",        "type": "string", "default": "SagaAccountOpeningCompletedEvent" },
+      { "name": "sagaId",           "type": "string" },
+      { "name": "accountId",        "type": "string" },
+      { "name": "customerId",       "type": "string" },
+      { "name": "accountNumber",    "type": "string" },
+      { "name": "kycStatus",        "type": "string" },
+      { "name": "fraudStatus",      "type": "string" },
+      { "name": "totalDurationMs",  "type": "long" },
+      { "name": "completedAt",      "type": { "type": "long", "logicalType": "timestamp-millis" } },
+      { "name": "timestamp",        "type": { "type": "long", "logicalType": "timestamp-millis" } },
+      { "name": "correlationId",    "type": "string" },
+      { "name": "version",          "type": "int", "default": 1 }
+    ]
+  },
+  {
+    "type": "record",
+    "name": "SagaAccountOpeningFailedEvent",
+    "namespace": "com.pulsepay.events",
+    "doc": "Emitted by the account-opening saga orchestrator when the saga fails and compensation is triggered.",
+    "fields": [
+      { "name": "eventId",       "type": "string" },
+      { "name": "eventType",     "type": "string", "default": "SagaAccountOpeningFailedEvent" },
+      { "name": "sagaId",        "type": "string" },
+      { "name": "accountId",     "type": "string" },
+      { "name": "customerId",    "type": "string" },
+      { "name": "failureReason", "type": "string" },
+      { "name": "failedAt",      "type": "string", "doc": "ISO-8601 timestamp string of the failure." },
+      {
+        "name": "compensationStatus",
+        "type": {
+          "type": "enum",
+          "name": "CompensationStatus",
+          "symbols": ["PENDING", "IN_PROGRESS", "COMPLETED", "FAILED"]
+        }
+      },
+      { "name": "timestamp",     "type": { "type": "long", "logicalType": "timestamp-millis" } },
+      { "name": "correlationId", "type": "string" },
+      { "name": "version",       "type": "int", "default": 1 }
+    ]
+  }
+]

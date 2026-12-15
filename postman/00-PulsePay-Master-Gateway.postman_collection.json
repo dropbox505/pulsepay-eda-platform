@@ -1,0 +1,948 @@
+{
+  "info": {
+    "_postman_id": "pulsepay-master-gateway-collection-001",
+    "name": "PulsePay - Master E2E Flow (via API Gateway)",
+    "description": "Complete end-to-end account opening journey through API Gateway. Run requests in order for full flow.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Setup & Authentication",
+      "item": [
+        {
+          "name": "Register New Customer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"John\",\n  \"lastName\": \"Doe\",\n  \"email\": \"{{customerEmail}}\",\n  \"phone\": \"{{customerPhone}}\",\n  \"dateOfBirth\": \"1990-05-15\",\n  \"address\": {\n    \"street\": \"123 Main Street\",\n    \"city\": \"San Francisco\",\n    \"state\": \"CA\",\n    \"zipCode\": \"94105\",\n    \"country\": \"US\"\n  },\n  \"ssn\": \"123-45-6789\"\n}"
+            },
+            "url": {
+              "raw": "{{gateway_url}}/api/v1/auth/register",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "v1", "auth", "register"]
+            },
+            "description": "Register a new customer. Saves the customerId for subsequent requests."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 201 Created\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test(\"Response has customerId\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data).to.have.property('customerId');",
+                  "    pm.environment.set('customerId', data.customerId);",
+                  "    console.log('Customer registered. ID: ' + data.customerId);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Send OTP",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"{{customerPhone}}\",\n  \"purpose\": \"LOGIN\"\n}"
+            },
+            "url": {
+              "raw": "{{gateway_url}}/api/v1/auth/send-otp",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "v1", "auth", "send-otp"]
+            },
+            "description": "Send an OTP to the customer's phone number for login verification."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"OTP send confirmation in response\", function () {",
+                  "    const data = pm.response.json();",
+                  "    console.log('OTP sent. Response: ' + JSON.stringify(data));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login & Get JWT",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"{{customerPhone}}\",\n  \"otpCode\": \"123456\"\n}"
+            },
+            "url": {
+              "raw": "{{gateway_url}}/api/v1/auth/login",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "v1", "auth", "login"]
+            },
+            "description": "Login with phone and OTP to receive a JWT. Saves the authToken to the environment."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Response contains JWT token\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data).to.have.property('token');",
+                  "    pm.environment.set('authToken', data.token);",
+                  "    console.log('Login successful. JWT saved to authToken.');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Customer registration, OTP, and JWT login flow."
+    },
+    {
+      "name": "Account Opening",
+      "item": [
+        {
+          "name": "Open Savings Account",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"accountType\": \"SAVINGS\",\n  \"currency\": \"USD\",\n  \"initialDeposit\": 1000.00,\n  \"customerId\": \"{{customerId}}\"\n}"
+            },
+            "url": {
+              "raw": "{{gateway_url}}/api/v1/accounts",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "v1", "accounts"]
+            },
+            "description": "Open a new savings account for the registered customer. Saves accountId and accountNumber."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 201 Created\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test(\"Response has accountId\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data).to.have.property('accountId');",
+                  "    pm.environment.set('accountId', data.accountId);",
+                  "    console.log('Account created. ID: ' + data.accountId);",
+                  "});",
+                  "",
+                  "pm.test(\"Response has accountNumber\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data).to.have.property('accountNumber');",
+                  "    pm.environment.set('accountNumber', data.accountNumber);",
+                  "});",
+                  "",
+                  "pm.test(\"Account status is PENDING_KYC\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.accountStatus).to.eql('PENDING_KYC');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify Account Created (PENDING_KYC)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway_url}}/api/v1/accounts/{{accountId}}",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "v1", "accounts", "{{accountId}}"]
+            },
+            "description": "Verify that the newly opened account is in PENDING_KYC status."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Account status is PENDING_KYC\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.accountStatus).to.eql('PENDING_KYC');",
+                  "    console.log('Account status confirmed: ' + data.accountStatus);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Account opening and initial status verification."
+    },
+    {
+      "name": "KYC Verification",
+      "item": [
+        {
+          "name": "Check KYC Status (Polling)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway_url}}/api/v1/kyc/status/{{accountId}}",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "v1", "kyc", "status", "{{accountId}}"]
+            },
+            "description": "Poll KYC status for the account. Re-run this until kycStatus != PENDING/IN_PROGRESS. Proxied through gateway to KYC service."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Response has kycStatus\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data).to.have.property('kycStatus');",
+                  "    console.log('KYC Status: ' + data.kycStatus);",
+                  "});",
+                  "",
+                  "pm.test(\"Save kycId if present\", function () {",
+                  "    const data = pm.response.json();",
+                  "    if (data.kycId) {",
+                  "        pm.environment.set('kycId', data.kycId);",
+                  "        console.log('KYC ID saved: ' + data.kycId);",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify Account Status After KYC",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway_url}}/api/v1/accounts/{{accountId}}",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "v1", "accounts", "{{accountId}}"]
+            },
+            "description": "Check the account status after KYC processing. Status should have progressed from PENDING_KYC."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Account status is updated after KYC\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data).to.have.property('accountStatus');",
+                  "    console.log('Account status after KYC: ' + data.accountStatus);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "KYC verification status polling through API Gateway."
+    },
+    {
+      "name": "Fraud Check",
+      "item": [
+        {
+          "name": "Get Fraud Assessment",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway_url}}/api/v1/fraud/assessment/{{accountId}}",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "v1", "fraud", "assessment", "{{accountId}}"]
+            },
+            "description": "Retrieve the fraud assessment for the account. Proxied through gateway to Fraud service."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Response has fraudStatus\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data).to.have.property('fraudStatus');",
+                  "    console.log('Fraud Status: ' + data.fraudStatus);",
+                  "});",
+                  "",
+                  "pm.test(\"Response has fraudScore\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data).to.have.property('fraudScore');",
+                  "    console.log('Fraud Score: ' + data.fraudScore);",
+                  "});",
+                  "",
+                  "pm.test(\"Save fraudId if present\", function () {",
+                  "    const data = pm.response.json();",
+                  "    if (data.fraudId) {",
+                  "        pm.environment.set('fraudId', data.fraudId);",
+                  "        console.log('Fraud ID saved: ' + data.fraudId);",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Fraud check and risk assessment through API Gateway."
+    },
+    {
+      "name": "Notifications",
+      "item": [
+        {
+          "name": "Check Notification History",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway_url}}/api/v1/notifications/{{accountId}}",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "v1", "notifications", "{{accountId}}"]
+            },
+            "description": "Retrieve notification history for the account. Proxied through gateway to Notification service."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Response is an array or has notifications\", function () {",
+                  "    const data = pm.response.json();",
+                  "    const notifications = Array.isArray(data) ? data : (data.notifications || []);",
+                  "    console.log('Notifications received: ' + notifications.length);",
+                  "    if (notifications.length > 0) {",
+                  "        const types = notifications.map(n => n.notificationType || n.type).join(', ');",
+                  "        console.log('Notification types: ' + types);",
+                  "        if (notifications[0].notificationId || notifications[0].id) {",
+                  "            pm.environment.set('notificationId', notifications[0].notificationId || notifications[0].id);",
+                  "        }",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Notification history for the account through API Gateway."
+    },
+    {
+      "name": "Audit Trail",
+      "item": [
+        {
+          "name": "Get Full Audit Trail",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway_url}}/api/v1/audit/{{accountId}}",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "v1", "audit", "{{accountId}}"]
+            },
+            "description": "Retrieve the full audit trail for the account. Should include records for all pipeline stages."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Audit records exist for pipeline stages\", function () {",
+                  "    const data = pm.response.json();",
+                  "    const records = Array.isArray(data) ? data : (data.auditRecords || data.records || []);",
+                  "    pm.expect(records.length).to.be.above(0);",
+                  "    console.log('Total audit records: ' + records.length);",
+                  "    if (records.length > 0) {",
+                  "        console.log('=== Audit Event Types in Order ===');",
+                  "        records.forEach(function(record, index) {",
+                  "            const eventType = record.eventType || record.action || record.type;",
+                  "            console.log((index + 1) + '. ' + eventType + ' at ' + (record.timestamp || record.createdAt));",
+                  "        });",
+                  "        if (records[0].auditId || records[0].id) {",
+                  "            pm.environment.set('auditId', records[0].auditId || records[0].id);",
+                  "        }",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify Audit Integrity",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway_url}}/api/v1/audit/verify/{{auditId}}",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "v1", "audit", "verify", "{{auditId}}"]
+            },
+            "description": "Verify the integrity of an audit record. Should confirm the record has not been tampered with."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Audit integrity is valid\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.isValid).to.eql(true);",
+                  "    console.log('Audit integrity verified: ' + data.isValid);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Audit trail retrieval and integrity verification through API Gateway."
+    },
+    {
+      "name": "Analytics",
+      "item": [
+        {
+          "name": "View Account Journey",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway_url}}/api/v1/analytics/journey/{{accountId}}",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "v1", "analytics", "journey", "{{accountId}}"]
+            },
+            "description": "View the full account journey timeline and total duration. Proxied through gateway to Analytics service."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Response has journey data\", function () {",
+                  "    const journey = pm.response.json();",
+                  "    pm.expect(journey).to.have.property('finalStatus');",
+                  "    console.log('=== Journey Timeline ===');",
+                  "    console.log('Account ID: ' + journey.accountId);",
+                  "    console.log('Status: ' + journey.finalStatus);",
+                  "    if (journey.journeyStarted) console.log('Started: ' + journey.journeyStarted);",
+                  "    if (journey.accountCreated) console.log('Account Created: ' + journey.accountCreated);",
+                  "    if (journey.kycInitiated) console.log('KYC Initiated: ' + journey.kycInitiated);",
+                  "    if (journey.kycCompleted) console.log('KYC Completed: ' + journey.kycCompleted);",
+                  "    if (journey.fraudChecked) console.log('Fraud Checked: ' + journey.fraudChecked);",
+                  "    if (journey.totalDurationMs) console.log('Total Duration: ' + (journey.totalDurationMs / 1000).toFixed(1) + 's');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Dashboard Summary (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway_url}}/api/v1/analytics/dashboard",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "v1", "analytics", "dashboard"]
+            },
+            "description": "Retrieve the admin analytics dashboard through the API Gateway."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Dashboard has account metrics\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data).to.have.property('totalAccountsOpened');",
+                  "    console.log('Dashboard - Total Accounts: ' + data.totalAccountsOpened);",
+                  "    if (data.kycApprovalRate !== undefined) console.log('KYC Approval Rate: ' + data.kycApprovalRate + '%');",
+                  "    if (data.fraudRate !== undefined) console.log('Fraud Rate: ' + data.fraudRate + '%');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Analytics dashboard and journey tracking through API Gateway."
+    },
+    {
+      "name": "High-Volume Scenario",
+      "item": [
+        {
+          "name": "Open Account - Fraud Trigger (High Deposit)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"accountType\": \"SAVINGS\",\n  \"currency\": \"USD\",\n  \"initialDeposit\": 100000.00,\n  \"customerId\": \"{{customerId}}\"\n}"
+            },
+            "url": {
+              "raw": "{{gateway_url}}/api/v1/accounts",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "v1", "accounts"]
+            },
+            "description": "High deposit > $50k should increase fraud score. Use this to test fraud detection logic."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Request accepted (201 or 202)\", function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([201, 202]);",
+                  "});",
+                  "",
+                  "const data = pm.response.json();",
+                  "console.log('High-deposit account created. ID: ' + (data.accountId || 'N/A'));",
+                  "console.log('Expect elevated fraud score for this account.');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rate Limit Test",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway_url}}/api/v1/accounts/{{accountId}}",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "v1", "accounts", "{{accountId}}"]
+            },
+            "description": "Run 100+ times rapidly to trigger 429 rate limit from the API Gateway. Both 200 and 429 are acceptable responses."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 (normal) or 429 (rate limited)\", function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([200, 429]);",
+                  "});",
+                  "",
+                  "if (pm.response.code === 429) {",
+                  "    console.log('Rate limit triggered! 429 Too Many Requests received.');",
+                  "} else {",
+                  "    console.log('Request succeeded normally. Run more requests to trigger rate limit.');",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "High-volume and stress testing scenarios including fraud triggers and rate limit verification."
+    },
+    {
+      "name": "Health Checks",
+      "item": [
+        {
+          "name": "Health - API Gateway",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gateway_url}}/actuator/health",
+              "host": ["{{gateway_url}}"],
+              "path": ["actuator", "health"]
+            },
+            "description": "Check the health of the API Gateway service."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"API Gateway is UP - Status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Status is UP\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.status).to.eql('UP');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Health - Account Service",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{account_service_url}}/actuator/health",
+              "host": ["{{account_service_url}}"],
+              "path": ["actuator", "health"]
+            },
+            "description": "Check the health of the Account Service."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Account Service is UP - Status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Status is UP\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.status).to.eql('UP');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Health - KYC Service",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{kyc_service_url}}/actuator/health",
+              "host": ["{{kyc_service_url}}"],
+              "path": ["actuator", "health"]
+            },
+            "description": "Check the health of the KYC Service."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"KYC Service is UP - Status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Status is UP\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.status).to.eql('UP');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Health - Fraud Service",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{fraud_service_url}}/actuator/health",
+              "host": ["{{fraud_service_url}}"],
+              "path": ["actuator", "health"]
+            },
+            "description": "Check the health of the Fraud Detection Service."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Fraud Service is UP - Status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Status is UP\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.status).to.eql('UP');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Health - Notification Service",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{notification_service_url}}/actuator/health",
+              "host": ["{{notification_service_url}}"],
+              "path": ["actuator", "health"]
+            },
+            "description": "Check the health of the Notification Service."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Notification Service is UP - Status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Status is UP\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.status).to.eql('UP');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Health - Audit Service",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{audit_service_url}}/actuator/health",
+              "host": ["{{audit_service_url}}"],
+              "path": ["actuator", "health"]
+            },
+            "description": "Check the health of the Audit Service."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Audit Service is UP - Status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Status is UP\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.status).to.eql('UP');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Health - Analytics Service",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{analytics_service_url}}/actuator/health",
+              "host": ["{{analytics_service_url}}"],
+              "path": ["actuator", "health"]
+            },
+            "description": "Check the health of the Analytics Service."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Analytics Service is UP - Status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Status is UP\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.status).to.eql('UP');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Health check endpoints for all PulsePay microservices."
+    }
+  ],
+  "variable": [
+    {
+      "key": "gateway_url",
+      "value": "http://localhost:8080"
+    }
+  ]
+}

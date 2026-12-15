@@ -1,0 +1,401 @@
+{
+  "info": {
+    "_postman_id": "pulsepay-fraud-service-collection-001",
+    "name": "PulsePay - Fraud Service",
+    "description": "Postman collection for PulsePay Fraud Service API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Fraud Assessment",
+      "item": [
+        {
+          "name": "Get Fraud Assessment by Account ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{fraud_service_url}}/api/v1/fraud/assessment/{{accountId}}",
+              "host": ["{{fraud_service_url}}"],
+              "path": ["api", "v1", "fraud", "assessment", "{{accountId}}"]
+            },
+            "description": "Get fraud assessment for a specific account"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Response has required fraud assessment fields\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('fraudId');",
+                  "    pm.expect(jsonData).to.have.property('fraudScore');",
+                  "    pm.expect(jsonData.fraudScore).to.be.a('number');",
+                  "    pm.expect(jsonData).to.have.property('fraudStatus');",
+                  "    pm.expect(jsonData).to.have.property('riskFactors');",
+                  "    pm.expect(jsonData.riskFactors).to.be.an('array');",
+                  "});",
+                  "",
+                  "pm.test(\"Fraud score is between 0 and 100\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.fraudScore).to.be.at.least(0);",
+                  "    pm.expect(jsonData.fraudScore).to.be.at.most(100);",
+                  "});",
+                  "",
+                  "var jsonData = pm.response.json();",
+                  "pm.environment.set(\"fraudId\", jsonData.fraudId);",
+                  "console.log(\"Fraud Status: \" + jsonData.fraudStatus + \" | Score: \" + jsonData.fraudScore);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get All Fraud Records (Paginated)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{fraud_service_url}}/api/v1/fraud/records?page=0&size=10",
+              "host": ["{{fraud_service_url}}"],
+              "path": ["api", "v1", "fraud", "records"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "Get all fraud records with pagination"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Response has pagination fields\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('content');",
+                  "    pm.expect(jsonData).to.have.property('totalElements');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Fraud Records - Filter FRAUDULENT",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{fraud_service_url}}/api/v1/fraud/records?status=FRAUDULENT&page=0&size=10",
+              "host": ["{{fraud_service_url}}"],
+              "path": ["api", "v1", "fraud", "records"],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "FRAUDULENT"
+                },
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "Get fraud records filtered by FRAUDULENT status"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Fraud Records - Filter SUSPICIOUS",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{fraud_service_url}}/api/v1/fraud/records?status=SUSPICIOUS&page=0&size=10",
+              "host": ["{{fraud_service_url}}"],
+              "path": ["api", "v1", "fraud", "records"],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "SUSPICIOUS"
+                },
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "Get fraud records filtered by SUSPICIOUS status"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Fraud Rules Management (Admin)",
+      "item": [
+        {
+          "name": "Create Fraud Rule",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ruleName\": \"INTERNATIONAL_TRANSFER_RISK\",\n  \"ruleDescription\": \"High risk score for international transfers over $10,000\",\n  \"ruleWeight\": 25.0,\n  \"isActive\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{fraud_service_url}}/api/v1/fraud/rules",
+              "host": ["{{fraud_service_url}}"],
+              "path": ["api", "v1", "fraud", "rules"]
+            },
+            "description": "Create a new fraud detection rule"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test(\"Response has required rule fields\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('ruleId');",
+                  "    pm.expect(jsonData).to.have.property('ruleName');",
+                  "    pm.expect(jsonData).to.have.property('ruleWeight');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Fraud Rule - Duplicate Card",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ruleName\": \"DUPLICATE_DEVICE_FINGERPRINT\",\n  \"ruleDescription\": \"Multiple accounts opened from same device within 24 hours\",\n  \"ruleWeight\": 35.0,\n  \"isActive\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{fraud_service_url}}/api/v1/fraud/rules",
+              "host": ["{{fraud_service_url}}"],
+              "path": ["api", "v1", "fraud", "rules"]
+            },
+            "description": "Create a fraud rule for duplicate device fingerprint detection"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Negative Tests",
+      "item": [
+        {
+          "name": "Get Assessment - Account Not Found",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{fraud_service_url}}/api/v1/fraud/assessment/invalid-account-xyz",
+              "host": ["{{fraud_service_url}}"],
+              "path": ["api", "v1", "fraud", "assessment", "invalid-account-xyz"]
+            },
+            "description": "Should return 404 for non-existent account"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 404\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Rule - Unauthorized (Non-Admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"ruleName\": \"TEST\", \"ruleWeight\": 10.0 }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{fraud_service_url}}/api/v1/fraud/rules",
+              "host": ["{{fraud_service_url}}"],
+              "path": ["api", "v1", "fraud", "rules"]
+            },
+            "description": "Should return 403 when non-admin user tries to create a fraud rule"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 403\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "fraud_service_url",
+      "value": "http://localhost:8083",
+      "type": "string"
+    }
+  ]
+}

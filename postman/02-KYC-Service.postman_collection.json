@@ -1,0 +1,392 @@
+{
+  "info": {
+    "_postman_id": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+    "name": "PulsePay - KYC Service",
+    "description": "Postman collection for the PulsePay KYC (Know Your Customer) Service API. Covers KYC status retrieval, manual review by KYC officers, and negative/validation tests.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "KYC Status",
+      "item": [
+        {
+          "name": "Get KYC Status",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Response has kycId\", function () {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property(\"kycId\");",
+                  "});",
+                  "",
+                  "pm.test(\"Response has kycStatus\", function () {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property(\"kycStatus\");",
+                  "});",
+                  "",
+                  "pm.test(\"Response has riskScore\", function () {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property(\"riskScore\");",
+                  "});",
+                  "",
+                  "const jsonData = pm.response.json();",
+                  "pm.environment.set(\"kycId\", jsonData.kycId);",
+                  "console.log(\"KYC Status:\", jsonData.kycStatus);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{kyc_service_url}}/api/v1/kyc/status/{{accountId}}",
+              "host": ["{{kyc_service_url}}"],
+              "path": ["api", "v1", "kyc", "status", "{{accountId}}"]
+            },
+            "description": "Retrieve the KYC status for a specific account. Sets kycId environment variable and logs kycStatus to console."
+          }
+        },
+        {
+          "name": "Get All KYC Records (Paginated)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Response has content array\", function () {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property(\"content\");",
+                  "    pm.expect(jsonData.content).to.be.an(\"array\");",
+                  "});",
+                  "",
+                  "pm.test(\"Response has totalElements\", function () {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property(\"totalElements\");",
+                  "});",
+                  "",
+                  "pm.test(\"Response has totalPages\", function () {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property(\"totalPages\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{kyc_service_url}}/api/v1/kyc/records?page=0&size=10&sort=createdAt,desc",
+              "host": ["{{kyc_service_url}}"],
+              "path": ["api", "v1", "kyc", "records"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                },
+                {
+                  "key": "sort",
+                  "value": "createdAt,desc"
+                }
+              ]
+            },
+            "description": "Retrieve all KYC records with pagination, sorted by creation date descending."
+          }
+        },
+        {
+          "name": "Get KYC Records - Filter by Status",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{kyc_service_url}}/api/v1/kyc/records?status=PENDING&page=0&size=10",
+              "host": ["{{kyc_service_url}}"],
+              "path": ["api", "v1", "kyc", "records"],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "PENDING"
+                },
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "Retrieve KYC records filtered by PENDING status with pagination."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Manual Review (KYC Officer)",
+      "item": [
+        {
+          "name": "Approve Manual Review",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"kycStatus is APPROVED\", function () {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.kycStatus).to.eql(\"APPROVED\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{kycOfficerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"APPROVE\",\n  \"reviewNotes\": \"Documents verified manually. Customer identity confirmed.\",\n  \"reviewedBy\": \"officer_jane_doe\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{kyc_service_url}}/api/v1/kyc/manual-review/{{kycId}}",
+              "host": ["{{kyc_service_url}}"],
+              "path": ["api", "v1", "kyc", "manual-review", "{{kycId}}"]
+            },
+            "description": "Approve a KYC record during manual review. Requires KYC officer token."
+          }
+        },
+        {
+          "name": "Reject Manual Review",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"kycStatus is REJECTED\", function () {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.kycStatus).to.eql(\"REJECTED\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{kycOfficerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"REJECT\",\n  \"reviewNotes\": \"Document appears tampered. National ID doesn't match provided details.\",\n  \"reviewedBy\": \"officer_jane_doe\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{kyc_service_url}}/api/v1/kyc/manual-review/{{kycId}}",
+              "host": ["{{kyc_service_url}}"],
+              "path": ["api", "v1", "kyc", "manual-review", "{{kycId}}"]
+            },
+            "description": "Reject a KYC record during manual review. Requires KYC officer token."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Negative Tests",
+      "item": [
+        {
+          "name": "Get KYC Status - Account Not Found",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 404\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{kyc_service_url}}/api/v1/kyc/status/invalid-account-999",
+              "host": ["{{kyc_service_url}}"],
+              "path": ["api", "v1", "kyc", "status", "invalid-account-999"]
+            },
+            "description": "Attempt to get KYC status for an account that does not exist. Expected: 404."
+          }
+        },
+        {
+          "name": "Manual Review - Insufficient Role",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 403\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"APPROVE\",\n  \"reviewNotes\": \"Attempting review with customer token.\",\n  \"reviewedBy\": \"customer_john_doe\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{kyc_service_url}}/api/v1/kyc/manual-review/{{kycId}}",
+              "host": ["{{kyc_service_url}}"],
+              "path": ["api", "v1", "kyc", "manual-review", "{{kycId}}"]
+            },
+            "description": "Attempt to perform a KYC manual review using a regular customer token (not a KYC officer token). Expected: 403 Forbidden."
+          }
+        }
+      ]
+    }
+  ]
+}

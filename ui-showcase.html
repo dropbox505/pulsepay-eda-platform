@@ -1,0 +1,1033 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>PulsePay — UI Showcase</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Segoe UI',system-ui,sans-serif;background:#0d1117;color:#e6edf3;min-height:100vh}
+  :root{
+    --blue:#388bfd;--green:#3fb950;--purple:#a371f7;--yellow:#e3b341;
+    --red:#f85149;--surface:#161b22;--border:#30363d;--muted:#8b949e;
+    --orange:#f0883e;
+  }
+
+  .shell{max-width:1500px;margin:0 auto;padding:32px 24px}
+
+  .header{display:flex;align-items:center;justify-content:space-between;margin-bottom:28px;flex-wrap:wrap;gap:12px}
+  .brand{display:flex;align-items:center;gap:14px}
+  .brand-icon{width:44px;height:44px;border-radius:12px;background:rgba(56,139,253,.15);display:flex;align-items:center;justify-content:center;font-size:22px}
+  .brand-name{font-size:24px;font-weight:700;color:var(--blue);letter-spacing:-.5px}
+  .brand-sub{font-size:12px;color:var(--muted);margin-top:2px}
+  .badge{display:inline-flex;align-items:center;gap:5px;padding:5px 12px;border-radius:20px;font-size:12px;font-weight:600}
+  .badge-green{background:#0f2318;color:var(--green);border:1px solid #1e3a2f}
+  .badge-blue{background:#0c1f3a;color:var(--blue);border:1px solid #1a3058}
+  .badge-purple{background:#160d2e;color:var(--purple);border:1px solid #2a1a4e}
+  .badge-yellow{background:#1a1200;color:var(--yellow);border:1px solid #2a2000}
+  .badge-orange{background:#1a0e00;color:var(--orange);border:1px solid #3a2000}
+  .badge-red{background:#1a0000;color:var(--red);border:1px solid #3a0000}
+  .tech-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+  .tech{font-size:11px;padding:3px 8px;border-radius:5px;background:#21262d;color:var(--muted);font-weight:500}
+  .tech-new{font-size:11px;padding:3px 8px;border-radius:5px;background:rgba(63,185,80,.1);color:var(--green);font-weight:600;border:1px solid rgba(63,185,80,.2)}
+
+  .nav{display:flex;gap:6px;margin-bottom:24px;flex-wrap:wrap;background:#161b22;padding:8px;border-radius:12px;border:1px solid var(--border)}
+  .nav-btn{padding:8px 15px;border-radius:8px;background:transparent;border:none;color:var(--muted);font-size:12px;font-weight:500;cursor:pointer;transition:.15s;white-space:nowrap;font-family:inherit}
+  .nav-btn:hover{color:#e6edf3;background:#21262d}
+  .nav-btn.active{background:var(--blue);color:#fff}
+  .nav-btn.nav-new{color:var(--green)}
+  .nav-btn.nav-new:hover{background:rgba(63,185,80,.12)}
+  .nav-btn.nav-new.active{background:var(--green);color:#0d1117}
+  .nav-sep{width:1px;background:var(--border);margin:4px 2px;flex-shrink:0}
+
+  .page{display:none;animation:fadeIn .2s ease}
+  .page.active{display:block}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+  /* Browser chrome frame */
+  .screen-frame{background:#161b22;border:1px solid #30363d;border-radius:14px;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,.5)}
+  .screen-bar{background:#21262d;padding:10px 16px;display:flex;align-items:center;gap:8px;border-bottom:1px solid #30363d}
+  .dot{width:12px;height:12px;border-radius:50%}
+  .dot-r{background:#f85149}.dot-y{background:#e3b341}.dot-g{background:#3fb950}
+  .url-bar{flex:1;background:#0d1117;border-radius:6px;padding:5px 12px;font-size:12px;color:var(--muted);margin:0 10px;font-family:'Consolas',monospace;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .screen-frame img{width:100%;display:block}
+
+  /* Iframe mockup wrapper — scales 1440×810 iframe to fit container */
+  .iframe-wrap{width:100%;position:relative;overflow:hidden;background:#f5f5f5}
+  .iframe-wrap iframe{position:absolute;top:0;left:0;width:1440px;height:810px;border:none;transform-origin:top left;pointer-events:none}
+
+  /* Page meta */
+  .page-meta{margin-bottom:16px}
+  .page-meta h2{font-size:18px;font-weight:700;color:#e6edf3;margin-bottom:4px}
+  .page-meta p{font-size:13px;color:var(--muted);line-height:1.5}
+  .meta-tags{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+
+  /* Gallery grid */
+  .gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:20px}
+  .gallery-item{cursor:pointer}
+  .gallery-item .screen-frame{transition:.2s;border-radius:14px 14px 0 0}
+  .gallery-item:hover .screen-frame{box-shadow:0 12px 40px rgba(56,139,253,.2);border-color:rgba(56,139,253,.4);transform:translateY(-2px)}
+  .gallery-item.gallery-new:hover .screen-frame{box-shadow:0 12px 40px rgba(63,185,80,.2);border-color:rgba(63,185,80,.4)}
+  .gallery-label{padding:10px 14px;background:#161b22;border:1px solid #30363d;border-top:none;border-radius:0 0 14px 14px;font-size:13px;font-weight:600;color:#e6edf3;display:flex;align-items:center;justify-content:space-between;gap:8px}
+
+  /* Gallery section header */
+  .gallery-section-label{grid-column:1/-1;padding:8px 0 4px;display:flex;align-items:center;gap:10px;font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;border-bottom:1px solid var(--border)}
+  .gallery-section-label::after{content:'';flex:1;height:0}
+
+  /* Auth flow strip */
+  .flow-strip{display:flex;align-items:center;gap:0;margin-bottom:28px;background:#161b22;border:1px solid var(--border);border-radius:14px;overflow:hidden}
+  .flow-step{flex:1;padding:14px 18px;border-right:1px solid var(--border);cursor:pointer;transition:.15s}
+  .flow-step:last-child{border-right:none}
+  .flow-step:hover{background:#21262d}
+  .flow-step.active-step{background:rgba(56,139,253,.08);border-bottom:2px solid var(--blue)}
+  .flow-num{width:22px;height:22px;border-radius:50%;background:var(--blue);color:#fff;font-size:11px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;margin-right:8px;vertical-align:middle}
+  .flow-label{font-size:13px;font-weight:500;color:#e6edf3;vertical-align:middle}
+
+  /* Side-by-side flow */
+  .flow-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}
+  .flow-grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .flow-card{}
+  .flow-card-label{font-size:12px;font-weight:600;color:var(--muted);margin-bottom:8px;display:flex;align-items:center;gap:6px}
+
+  /* Step connector arrow */
+  .step-connector{display:flex;align-items:center;justify-content:center;font-size:24px;color:var(--border);padding-top:48px}
+
+  /* Info box */
+  .info-box{background:#161b22;border:1px solid var(--border);border-radius:12px;padding:20px;margin-top:16px}
+  .info-box h3{font-size:13px;font-weight:600;color:#e6edf3;margin-bottom:12px}
+  .info-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;font-size:13px;color:var(--muted);line-height:1.6}
+  .info-code{margin-top:14px;padding:10px 14px;background:#0d1117;border-radius:8px;font-family:'Consolas',monospace;font-size:12px;color:var(--muted)}
+
+  /* Event flow diagram */
+  .event-flow{display:flex;align-items:center;gap:0;overflow-x:auto;padding:16px 0}
+  .event-node{flex-shrink:0;background:#161b22;border:1px solid var(--border);border-radius:10px;padding:12px 16px;text-align:center;min-width:140px}
+  .event-node-title{font-size:12px;font-weight:700;color:#e6edf3;margin-bottom:4px}
+  .event-node-sub{font-size:11px;color:var(--muted)}
+  .event-arrow{flex-shrink:0;padding:0 8px;color:var(--muted);font-size:18px;align-self:center}
+  .event-topic{flex-shrink:0;background:rgba(56,139,253,.08);border:1px solid rgba(56,139,253,.2);border-radius:10px;padding:10px 14px;text-align:center;min-width:180px}
+  .event-topic-title{font-size:11px;font-weight:700;color:var(--blue)}
+  .event-topic-sub{font-size:10px;color:var(--muted);margin-top:2px}
+
+  /* Lightbox */
+  .lightbox{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:1000;display:none;align-items:center;justify-content:center;padding:20px}
+  .lightbox.open{display:flex}
+  .lightbox-inner{max-width:1300px;width:100%;position:relative}
+  .lightbox-inner img{width:100%;border-radius:10px;box-shadow:0 24px 80px rgba(0,0,0,.8)}
+  .lightbox-close{position:absolute;top:-16px;right:-16px;width:36px;height:36px;border-radius:50%;background:#30363d;border:none;color:#e6edf3;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-family:inherit}
+  .lightbox-nav{display:flex;gap:8px;justify-content:center;margin-top:12px}
+  .lightbox-dot{width:8px;height:8px;border-radius:50%;background:#30363d;cursor:pointer;border:none;transition:.15s}
+  .lightbox-dot.active{background:var(--blue)}
+
+  /* Placeholder lightbox panel */
+  .lightbox-placeholder{width:100%;aspect-ratio:16/9;background:#161b22;border-radius:10px;border:1px solid var(--border);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:40px}
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="brand">
+      <div class="brand-icon">🏦</div>
+      <div>
+        <div class="brand-name">PulsePay</div>
+        <div class="brand-sub">Event-Driven Banking Platform — UI Showcase</div>
+        <div class="tech-row">
+          <span class="tech">React 19</span><span class="tech">Vite 5</span><span class="tech">Redux Toolkit</span>
+          <span class="tech">TanStack Query v5</span><span class="tech">MUI 6</span><span class="tech">React Hook Form + Zod</span>
+          <span class="tech">Spring Boot 4.2.0</span><span class="tech">Java 21</span><span class="tech">Kafka KRaft 7.8.0</span>
+          <span class="tech-new">✦ Transaction Service</span>
+          <span class="tech-new">✦ User Service</span>
+          <span class="tech-new">✦ iText 7 html2pdf</span>
+          <span class="tech">Thymeleaf 3</span>
+          <span class="tech">Demo Mode — no backend required</span>
+        </div>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <div class="badge badge-green">✓ 19 Screens</div>
+      <div class="badge badge-blue">9 Microservices</div>
+      <div class="badge badge-purple">32 Kafka Topics</div>
+      <div class="badge badge-yellow">✦ PDF Receipts</div>
+      <div class="badge badge-orange">✦ User Service NEW</div>
+    </div>
+  </div>
+
+  <!-- Nav -->
+  <div class="nav">
+    <button class="nav-btn active" onclick="show('all',this)">⊞ All Pages</button>
+    <button class="nav-btn" onclick="show('flow',this)">→ Auth Flow</button>
+    <button class="nav-btn nav-new" onclick="show('txn-flow',this)">💸 Transaction Flow</button>
+    <div class="nav-sep"></div>
+    <button class="nav-btn" onclick="show('login',this)">Login</button>
+    <button class="nav-btn" onclick="show('otp',this)">OTP Verify</button>
+    <button class="nav-btn" onclick="show('register',this)">Register</button>
+    <div class="nav-sep"></div>
+    <button class="nav-btn" onclick="show('dashboard',this)">Dashboard</button>
+    <button class="nav-btn" onclick="show('open-account',this)">Open Account</button>
+    <button class="nav-btn" onclick="show('account-detail',this)">Account Detail</button>
+    <button class="nav-btn" onclick="show('kyc',this)">KYC Status</button>
+    <button class="nav-btn" onclick="show('analytics',this)">Analytics</button>
+    <button class="nav-btn" onclick="show('audit',this)">Audit Trail</button>
+    <div class="nav-sep"></div>
+    <button class="nav-btn nav-new" onclick="show('txn-history',this)">Transactions</button>
+    <button class="nav-btn nav-new" onclick="show('txn-new',this)">Send Money</button>
+    <button class="nav-btn nav-new" onclick="show('txn-detail',this)">Txn Detail</button>
+    <div class="nav-sep"></div>
+    <button class="nav-btn" onclick="show('pdf-receipt',this)" style="color:var(--yellow)">📄 PDF Receipt</button>
+    <div class="nav-sep"></div>
+    <button class="nav-btn nav-new" onclick="show('profile',this)">👤 Profile</button>
+    <button class="nav-btn nav-new" onclick="show('security',this)">🔒 Security</button>
+    <button class="nav-btn nav-new" onclick="show('forgot-password',this)">🔑 Forgot PW</button>
+    <button class="nav-btn nav-new" onclick="show('reset-password',this)">🔑 Reset PW</button>
+    <button class="nav-btn nav-new" onclick="show('notifications',this)">🔔 Notifications</button>
+  </div>
+
+  <!-- ══ ALL PAGES GALLERY ══ -->
+  <div class="page active" id="page-all">
+    <div class="gallery">
+
+      <!-- Existing pages -->
+      <div class="gallery-section-label">Auth &amp; Onboarding</div>
+
+      <div class="gallery-item" onclick="openLight(0)">
+        <div class="screen-frame">
+          <div class="screen-bar"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div><div class="url-bar">localhost:5173/login</div></div>
+          <img src="ui-screenshots/07_Login.png" alt="Login" loading="lazy"/>
+        </div>
+        <div class="gallery-label"><span>Login — Phone entry</span><div class="badge badge-blue" style="font-size:11px">Public</div></div>
+      </div>
+
+      <div class="gallery-item" onclick="openLight(1)">
+        <div class="screen-frame">
+          <div class="screen-bar"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div><div class="url-bar">localhost:5173/login → OTP step</div></div>
+          <img src="ui-screenshots/07b_OtpVerify.png" alt="OTP Verify" loading="lazy"/>
+        </div>
+        <div class="gallery-label"><span>OTP Verify — 6-digit code</span><div class="badge badge-blue" style="font-size:11px">Public</div></div>
+      </div>
+
+      <div class="gallery-item" onclick="openLight(2)">
+        <div class="screen-frame">
+          <div class="screen-bar"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div><div class="url-bar">localhost:5173/register</div></div>
+          <img src="ui-screenshots/08_Register.png" alt="Register" loading="lazy"/>
+        </div>
+        <div class="gallery-label"><span>Register — 3-step wizard</span><div class="badge badge-blue" style="font-size:11px">Public</div></div>
+      </div>
+
+      <!-- Banking pages -->
+      <div class="gallery-section-label">Banking</div>
+
+      <div class="gallery-item" onclick="openLight(3)">
+        <div class="screen-frame">
+          <div class="screen-bar"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div><div class="url-bar">localhost:5173/dashboard</div></div>
+          <img src="ui-screenshots/09_AfterLogin_Dashboard.png" alt="Dashboard" loading="lazy"/>
+        </div>
+        <div class="gallery-label"><span>Dashboard — accounts + recent txns</span><div class="badge badge-green" style="font-size:11px">Authenticated</div></div>
+      </div>
+
+      <div class="gallery-item" onclick="openLight(4)">
+        <div class="screen-frame">
+          <div class="screen-bar"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div><div class="url-bar">localhost:5173/account/open</div></div>
+          <img src="ui-screenshots/02_OpenAccount.png" alt="Open Account" loading="lazy"/>
+        </div>
+        <div class="gallery-label"><span>Open Account</span><div class="badge badge-green" style="font-size:11px">Authenticated</div></div>
+      </div>
+
+      <div class="gallery-item" onclick="openLight(5)">
+        <div class="screen-frame">
+          <div class="screen-bar"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div><div class="url-bar">localhost:5173/account/PP-SAV-4821</div></div>
+          <img src="ui-screenshots/03_AccountDetail.png" alt="Account Detail" loading="lazy"/>
+        </div>
+        <div class="gallery-label"><span>Account Detail</span><div class="badge badge-green" style="font-size:11px">Authenticated</div></div>
+      </div>
+
+      <div class="gallery-item" onclick="openLight(6)">
+        <div class="screen-frame">
+          <div class="screen-bar"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div><div class="url-bar">localhost:5173/kyc/PP-SAV-4821</div></div>
+          <img src="ui-screenshots/04_KycStatus.png" alt="KYC Status" loading="lazy"/>
+        </div>
+        <div class="gallery-label"><span>KYC Status</span><div class="badge badge-green" style="font-size:11px">Authenticated</div></div>
+      </div>
+
+      <div class="gallery-item" onclick="openLight(7)">
+        <div class="screen-frame">
+          <div class="screen-bar"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div><div class="url-bar">localhost:5173/analytics</div></div>
+          <img src="ui-screenshots/05_Analytics.png" alt="Analytics" loading="lazy"/>
+        </div>
+        <div class="gallery-label"><span>Analytics Dashboard</span><div class="badge badge-green" style="font-size:11px">Authenticated</div></div>
+      </div>
+
+      <div class="gallery-item" onclick="openLight(8)">
+        <div class="screen-frame">
+          <div class="screen-bar"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div><div class="url-bar">localhost:5173/audit/PP-SAV-4821</div></div>
+          <img src="ui-screenshots/06_AuditTrail.png" alt="Audit Trail" loading="lazy"/>
+        </div>
+        <div class="gallery-label"><span>Audit Trail — 48,291 events</span><div class="badge badge-green" style="font-size:11px">Authenticated</div></div>
+      </div>
+
+      <!-- NEW Transaction pages -->
+      <div class="gallery-section-label" style="color:var(--green)">✦ Transactions — New</div>
+
+      <div class="gallery-item gallery-new" onclick="openLight(9)">
+        <div class="screen-frame">
+          <div class="screen-bar"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div><div class="url-bar">localhost:5173/transactions</div></div>
+          <div class="iframe-wrap"><iframe src="ui-screenshots/txn-history-mock.html" title="Transaction History"></iframe></div>
+        </div>
+        <div class="gallery-label"><span>Transaction History</span><div class="badge badge-orange" style="font-size:11px">New</div></div>
+      </div>
+
+      <div class="gallery-item gallery-new" onclick="openLight(10)">
+        <div class="screen-frame">
+          <div class="screen-bar"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div><div class="url-bar">localhost:5173/transactions/new</div></div>
+          <div class="iframe-wrap"><iframe src="ui-screenshots/txn-new-mock.html" title="Send Money"></iframe></div>
+        </div>
+        <div class="gallery-label"><span>Send Money — 3-step form</span><div class="badge badge-orange" style="font-size:11px">New</div></div>
+      </div>
+
+      <div class="gallery-item gallery-new" onclick="openLight(11)">
+        <div class="screen-frame">
+          <div class="screen-bar"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div><div class="url-bar">localhost:5173/transactions/TXN-20261209-A4F2</div></div>
+          <div class="iframe-wrap"><iframe src="ui-screenshots/txn-detail-mock.html" title="Transaction Detail"></iframe></div>
+        </div>
+        <div class="gallery-label"><span>Transaction Detail</span><div class="badge badge-orange" style="font-size:11px">New</div></div>
+      </div>
+
+      <!-- PDF Documents -->
+      <div class="gallery-section-label" style="color:var(--yellow)">📄 Documents &amp; Reports — New</div>
+
+      <div class="gallery-item" onclick="openLight(12)" style="cursor:pointer">
+        <div class="screen-frame" style="border-color:rgba(227,179,65,.3)">
+          <div class="screen-bar"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div><div class="url-bar">GET /api/v1/transactions/{id}/receipt → application/pdf</div></div>
+          <div class="iframe-wrap"><iframe src="pdf-templates/transaction-receipt.html" title="PDF Receipt" loading="lazy"></iframe></div>
+        </div>
+        <div class="gallery-label" style="border-color:rgba(227,179,65,.3)"><span>Transaction Receipt PDF</span><div class="badge badge-yellow" style="font-size:11px">PDF</div></div>
+      </div>
+
+      <!-- NEW User Management pages -->
+      <div class="gallery-section-label" style="color:var(--orange)">✦ User Management — New</div>
+
+      <div class="gallery-item gallery-new" onclick="openLight(13)">
+        <div class="screen-frame">
+          <div class="screen-bar"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div><div class="url-bar">localhost:5173/profile</div></div>
+          <div class="iframe-wrap"><iframe src="ui-screenshots/profile-mock.html" title="Profile"></iframe></div>
+        </div>
+        <div class="gallery-label"><span>User Profile — view &amp; edit</span><div class="badge badge-orange" style="font-size:11px">New</div></div>
+      </div>
+
+      <div class="gallery-item gallery-new" onclick="openLight(14)">
+        <div class="screen-frame">
+          <div class="screen-bar"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div><div class="url-bar">localhost:5173/settings/security</div></div>
+          <div class="iframe-wrap"><iframe src="ui-screenshots/security-mock.html" title="Security Settings"></iframe></div>
+        </div>
+        <div class="gallery-label"><span>Security Settings — change password</span><div class="badge badge-orange" style="font-size:11px">New</div></div>
+      </div>
+
+      <div class="gallery-item gallery-new" onclick="openLight(15)">
+        <div class="screen-frame">
+          <div class="screen-bar"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div><div class="url-bar">localhost:5173/forgot-password</div></div>
+          <div class="iframe-wrap"><iframe src="ui-screenshots/forgot-password-mock.html" title="Forgot Password"></iframe></div>
+        </div>
+        <div class="gallery-label"><span>Forgot Password — email recovery</span><div class="badge badge-blue" style="font-size:11px">Public</div></div>
+      </div>
+
+      <div class="gallery-item gallery-new" onclick="openLight(16)">
+        <div class="screen-frame">
+          <div class="screen-bar"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div><div class="url-bar">localhost:5173/reset-password?token=…</div></div>
+          <div class="iframe-wrap"><iframe src="ui-screenshots/reset-password-mock.html" title="Reset Password"></iframe></div>
+        </div>
+        <div class="gallery-label"><span>Reset Password — set new password</span><div class="badge badge-blue" style="font-size:11px">Public</div></div>
+      </div>
+
+      <div class="gallery-item gallery-new" onclick="openLight(17)">
+        <div class="screen-frame">
+          <div class="screen-bar"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div><div class="url-bar">localhost:5173/notifications</div></div>
+          <div class="iframe-wrap"><iframe src="ui-screenshots/notifications-mock.html" title="Notifications"></iframe></div>
+        </div>
+        <div class="gallery-label"><span>Notifications — inbox with filter</span><div class="badge badge-orange" style="font-size:11px">New</div></div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ══ AUTH FLOW VIEW ══ -->
+  <div class="page" id="page-flow">
+    <div class="page-meta">
+      <h2>Authentication Flow</h2>
+      <p>The complete login journey — phone number → OTP verification → authenticated dashboard. No backend required; demo mode handles all auth locally.</p>
+      <div class="meta-tags">
+        <span class="badge badge-yellow">Phone: any +[country][number] format</span>
+        <span class="badge badge-yellow">OTP: any 6-digit code</span>
+        <span class="badge badge-blue">JWT stored in Redux + localStorage</span>
+        <span class="badge badge-green">ProtectedRoute guards all /dashboard/* routes</span>
+      </div>
+    </div>
+
+    <div class="flow-grid" style="margin-bottom:16px">
+      <div class="flow-card">
+        <div class="flow-card-label"><span style="background:var(--blue);color:#fff;border-radius:50%;width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700">1</span> Phone Number Entry</div>
+        <div class="screen-frame" style="cursor:pointer" onclick="openLight(0)">
+          <div class="screen-bar"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div><div class="url-bar">localhost:5173/login</div></div>
+          <img src="ui-screenshots/07_Login.png" alt="Login"/>
+        </div>
+      </div>
+      <div class="flow-card">
+        <div class="flow-card-label"><span style="background:var(--blue);color:#fff;border-radius:50%;width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700">2</span> OTP Verification</div>
+        <div class="screen-frame" style="cursor:pointer" onclick="openLight(1)">
+          <div class="screen-bar"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div><div class="url-bar">localhost:5173/login → step 2</div></div>
+          <img src="ui-screenshots/07b_OtpVerify.png" alt="OTP"/>
+        </div>
+      </div>
+      <div class="flow-card">
+        <div class="flow-card-label"><span style="background:var(--green);color:#fff;border-radius:50%;width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700">3</span> Authenticated Dashboard</div>
+        <div class="screen-frame" style="cursor:pointer" onclick="openLight(3)">
+          <div class="screen-bar"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div><div class="url-bar">localhost:5173/dashboard</div></div>
+          <img src="ui-screenshots/09_AfterLogin_Dashboard.png" alt="Dashboard"/>
+        </div>
+      </div>
+    </div>
+
+    <div class="info-box">
+      <h3>How demo mode works</h3>
+      <div class="info-grid">
+        <div><span style="color:var(--green);font-weight:600">sendOtp(phone)</span> — 700ms simulated delay, always succeeds for any valid +[cc][number] format</div>
+        <div><span style="color:var(--green);font-weight:600">login(phone, otp)</span> — 900ms delay, succeeds for any 6-digit OTP, returns mock JWT + user profile</div>
+        <div><span style="color:var(--blue);font-weight:600">apiClient adapter</span> — All GET/POST to /api/v1/* resolved locally via custom Axios adapter, no network call made</div>
+        <div><span style="color:var(--purple);font-weight:600">ProtectedRoute</span> — Checks Redux auth.isAuthenticated; unauthenticated requests redirect to /login with return URL</div>
+      </div>
+      <div class="info-code">
+        <span style="color:var(--muted)">// Switch to real backend:</span><br/>
+        <span style="color:var(--blue)">const</span> <span style="color:#e6edf3">DEMO_MODE</span> = <span style="color:var(--red)">false</span>; <span style="color:var(--muted)">// src/api/authApi.ts</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ TRANSACTION FLOW ══ -->
+  <div class="page" id="page-txn-flow">
+    <div class="page-meta">
+      <h2>Transaction Flow — End to End</h2>
+      <p>Complete money transfer lifecycle: UI wizard → Transaction Service → Account Service balance update → Kafka events → Fraud / Audit / Notification consumers. Idempotency key prevents duplicate submissions.</p>
+      <div class="meta-tags">
+        <span class="badge badge-orange">✦ New — Transaction Service (port 8087)</span>
+        <span class="badge badge-blue">Idempotency via Redis (24h TTL)</span>
+        <span class="badge badge-blue">Outbox Pattern — 5s scheduler</span>
+        <span class="badge badge-green">Optimistic Locking (@Version)</span>
+        <span class="badge badge-purple">4 Kafka Topics</span>
+      </div>
+    </div>
+
+    <!-- 3-step UI flow -->
+    <div style="font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:12px">UI — 3-Step Wizard</div>
+    <div class="flow-grid" style="margin-bottom:24px">
+      <div class="flow-card">
+        <div class="flow-card-label"><span style="background:var(--orange);color:#fff;border-radius:50%;width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700">1</span> Select Type &amp; Fill Details</div>
+        <div class="screen-frame">
+          <div class="screen-bar"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div><div class="url-bar">localhost:5173/transactions/new</div></div>
+          <div class="screen-placeholder" style="aspect-ratio:4/3">
+            <div style="font-size:36px">💸</div>
+            <div class="placeholder-new-badge">Step 1</div>
+            <div style="font-size:13px;color:#8b949e;text-align:center">Type cards: Transfer · Deposit<br/>Withdrawal · Bill Payment<br/>Amount · Account · Description</div>
+          </div>
+        </div>
+      </div>
+      <div class="flow-card">
+        <div class="flow-card-label"><span style="background:var(--orange);color:#fff;border-radius:50%;width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700">2</span> Review Summary</div>
+        <div class="screen-frame">
+          <div class="screen-bar"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div><div class="url-bar">localhost:5173/transactions/new</div></div>
+          <div class="screen-placeholder" style="aspect-ratio:4/3">
+            <div style="font-size:36px">🔍</div>
+            <div class="placeholder-new-badge">Step 2</div>
+            <div style="font-size:13px;color:#8b949e;text-align:center">Summary card with all details<br/>idempotencyKey = crypto.randomUUID()<br/>Confirm button triggers mutation</div>
+          </div>
+        </div>
+      </div>
+      <div class="flow-card">
+        <div class="flow-card-label"><span style="background:var(--green);color:#fff;border-radius:50%;width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700">3</span> Result</div>
+        <div class="screen-frame">
+          <div class="screen-bar"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div><div class="url-bar">localhost:5173/transactions/new</div></div>
+          <div class="screen-placeholder" style="aspect-ratio:4/3">
+            <div style="font-size:36px">✅</div>
+            <div class="placeholder-new-badge" style="background:rgba(63,185,80,.12);color:var(--green);border-color:rgba(63,185,80,.25)">Step 3 — Success</div>
+            <div style="font-size:13px;color:#8b949e;text-align:center">Reference: TXN-20261209-A4F2<br/>"View Transaction" → detail page<br/>"New Transaction" → reset form</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Backend event flow -->
+    <div style="font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:12px">Backend — Event-Driven Pipeline</div>
+    <div class="event-flow">
+      <div class="event-node">
+        <div class="event-node-title">POST /api/v1/transactions</div>
+        <div class="event-node-sub">API Gateway → Transaction Service</div>
+      </div>
+      <div class="event-arrow">→</div>
+      <div class="event-node" style="border-color:rgba(56,139,253,.3)">
+        <div class="event-node-title" style="color:var(--blue)">Redis Check</div>
+        <div class="event-node-sub">idempotency:txn:{key}<br/>24h TTL</div>
+      </div>
+      <div class="event-arrow">→</div>
+      <div class="event-node">
+        <div class="event-node-title">Account Service</div>
+        <div class="event-node-sub">Feign: debit/credit<br/>lb://pulsepay-account-service</div>
+      </div>
+      <div class="event-arrow">→</div>
+      <div class="event-node" style="border-color:rgba(63,185,80,.3)">
+        <div class="event-node-title" style="color:var(--green)">Outbox Event</div>
+        <div class="event-node-sub">DB save (same tx)<br/>5s scheduler publishes</div>
+      </div>
+      <div class="event-arrow">→</div>
+      <div class="event-topic">
+        <div class="event-topic-title">pulsepay.transaction.initiated<br/>pulsepay.transaction.completed<br/>pulsepay.transaction.failed<br/>pulsepay.transaction.reversed</div>
+        <div class="event-topic-sub">3 partitions each</div>
+      </div>
+      <div class="event-arrow">→</div>
+      <div class="event-node">
+        <div class="event-node-title">Consumers</div>
+        <div class="event-node-sub">Fraud · Audit<br/>Notification · Analytics</div>
+      </div>
+    </div>
+
+    <!-- State machine -->
+    <div class="info-box" style="margin-top:16px">
+      <h3>Transaction State Machine</h3>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px">
+        <span style="background:#21262d;border:1px solid var(--border);border-radius:8px;padding:6px 12px;color:#e6edf3;font-weight:600">INITIATED</span>
+        <span style="color:var(--muted)">→</span>
+        <span style="background:#1a2a3a;border:1px solid rgba(56,139,253,.3);border-radius:8px;padding:6px 12px;color:var(--blue);font-weight:600">PENDING</span>
+        <span style="color:var(--muted)">→</span>
+        <span style="background:#1a2a3a;border:1px solid rgba(56,139,253,.3);border-radius:8px;padding:6px 12px;color:var(--blue);font-weight:600">PROCESSING</span>
+        <span style="color:var(--muted)">→</span>
+        <span style="background:#0f2318;border:1px solid rgba(63,185,80,.3);border-radius:8px;padding:6px 12px;color:var(--green);font-weight:600">COMPLETED</span>
+        <span style="color:var(--muted)">or</span>
+        <span style="background:#1a0000;border:1px solid rgba(248,81,73,.3);border-radius:8px;padding:6px 12px;color:var(--red);font-weight:600">FAILED</span>
+        <span style="color:var(--muted)">↺</span>
+        <span style="background:#160d2e;border:1px solid rgba(163,113,247,.3);border-radius:8px;padding:6px 12px;color:var(--purple);font-weight:600">REVERSED</span>
+      </div>
+      <div class="info-code" style="margin-top:12px">
+        <span style="color:var(--muted)">// Idempotency check on every request</span><br/>
+        <span style="color:var(--blue)">Optional</span>&lt;<span style="color:var(--green)">UUID</span>&gt; existing = idempotencyService.<span style="color:#e6edf3">getExistingTransaction</span>(request.idempotencyKey());<br/>
+        <span style="color:var(--blue)">if</span> (existing.isPresent()) <span style="color:var(--blue)">return</span> mapper.<span style="color:#e6edf3">toResponse</span>(repo.<span style="color:#e6edf3">findById</span>(existing.<span style="color:#e6edf3">get</span>()));<br/>
+        <span style="color:var(--muted)">// @Version on Transaction entity prevents concurrent double-spend</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ INDIVIDUAL PAGES ══ -->
+
+  <div class="page" id="page-login">
+    <div class="page-meta">
+      <h2>Login — Phone Entry</h2>
+      <p>Step 1 of the OTP flow. Enter any phone number in <code style="background:#21262d;padding:2px 6px;border-radius:4px;font-size:12px">+[country][number]</code> format (e.g. <code style="background:#21262d;padding:2px 6px;border-radius:4px;font-size:12px">+919876543210</code>). Zod validates the format before submission. ProtectedRoute redirects authenticated users away from this page immediately.</p>
+      <div class="meta-tags">
+        <span class="badge badge-blue">ProtectedRoute — public only</span>
+        <span class="badge badge-blue">React Hook Form + Zod</span>
+        <span class="badge badge-yellow">phoneRegex: ^\+[1-9]\d{6,14}$</span>
+      </div>
+    </div>
+    <div class="screen-frame">
+      <div class="screen-bar"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div><div class="url-bar">localhost:5173/login</div></div>
+      <img src="ui-screenshots/07_Login.png" alt="Login"/>
+    </div>
+  </div>
+
+  <div class="page" id="page-otp">
+    <div class="page-meta">
+      <h2>OTP Verification</h2>
+      <p>Step 2 of login — after phone is submitted the form transitions to OTP entry. 60-second countdown resend timer. Enter any 6-digit code to sign in.</p>
+      <div class="meta-tags">
+        <span class="badge badge-blue">Same route — step state</span>
+        <span class="badge badge-yellow">OTP: any 6 digits</span>
+        <span class="badge badge-green">On success → JWT → /dashboard</span>
+      </div>
+    </div>
+    <div class="screen-frame">
+      <div class="screen-bar"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div><div class="url-bar">localhost:5173/login → OTP step</div></div>
+      <img src="ui-screenshots/07b_OtpVerify.png" alt="OTP Verify"/>
+    </div>
+  </div>
+
+  <div class="page" id="page-register">
+    <div class="page-meta">
+      <h2>Register — 3-Step Wizard</h2>
+      <p>Step 1: Personal Info (First/Last Name, Email, Date of Birth — must be 18+). Step 2: Contact &amp; Identity (Phone, National ID, Address). Step 3: Review &amp; Submit. On success, redirects to /login after 3 seconds.</p>
+      <div class="meta-tags">
+        <span class="badge badge-green">POST /api/v1/auth/register</span>
+        <span class="badge badge-blue">React Hook Form multi-step</span>
+        <span class="badge badge-blue">Age validation — min 18 years</span>
+      </div>
+    </div>
+    <div class="screen-frame">
+      <div class="screen-bar"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div><div class="url-bar">localhost:5173/register</div></div>
+      <img src="ui-screenshots/08_Register.png" alt="Register"/>
+    </div>
+  </div>
+
+  <div class="page" id="page-dashboard">
+    <div class="page-meta">
+      <h2>Dashboard — After Real Login</h2>
+      <p>Captured after completing the full auth flow: phone → OTP → sign in. Shows Ravi Kumar's portfolio (₹2,45,890.50), 2 active accounts, KPI tiles, Quick Actions panel (now includes "Send Money" and "Transaction History"), and Recent Transactions section from the new Transaction Service.</p>
+      <div class="meta-tags">
+        <span class="badge badge-green">GET /api/v1/accounts/customer/{id}</span>
+        <span class="badge badge-green">GET /api/v1/transactions/account/{id}</span>
+        <span class="badge badge-orange">✦ Recent Transactions added</span>
+        <span class="badge badge-blue">Redux authSlice — user from JWT</span>
+        <span class="badge badge-blue">TanStack Query — stale 60s</span>
+      </div>
+    </div>
+    <div class="screen-frame">
+      <div class="screen-bar"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div><div class="url-bar">localhost:5173/dashboard</div></div>
+      <img src="ui-screenshots/09_AfterLogin_Dashboard.png" alt="Dashboard"/>
+    </div>
+  </div>
+
+  <div class="page" id="page-open-account">
+    <div class="page-meta">
+      <h2>Open Account</h2>
+      <p>Account type selector (Savings / Checking / Current) with feature cards, initial deposit form, currency picker, Terms &amp; Conditions checkbox. Triggers Account Opening Saga on submit — KYC + Fraud checks run in parallel via Kafka events.</p>
+      <div class="meta-tags">
+        <span class="badge badge-green">POST /api/v1/accounts</span>
+        <span class="badge badge-blue">Saga Pattern</span>
+        <span class="badge badge-blue">Zod — min deposit $100</span>
+      </div>
+    </div>
+    <div class="screen-frame">
+      <div class="screen-bar"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div><div class="url-bar">localhost:5173/account/open</div></div>
+      <img src="ui-screenshots/02_OpenAccount.png" alt="Open Account"/>
+    </div>
+  </div>
+
+  <div class="page" id="page-account-detail">
+    <div class="page-meta">
+      <h2>Account Detail</h2>
+      <p>Balance hero banner (₹1,85,240.50), account info grid with createdAt/updatedAt/customer fields, KYC status sidebar showing 5-step progress and Risk Score 25 LOW, Transaction History, View KYC / Audit Trail action buttons.</p>
+      <div class="meta-tags">
+        <span class="badge badge-green">GET /api/v1/accounts/{id}</span>
+        <span class="badge badge-green">GET /api/v1/accounts/{id}/balance</span>
+        <span class="badge badge-green">GET /api/v1/kyc/{id}/status</span>
+      </div>
+    </div>
+    <div class="screen-frame">
+      <div class="screen-bar"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div><div class="url-bar">localhost:5173/account/PP-SAV-4821</div></div>
+      <img src="ui-screenshots/03_AccountDetail.png" alt="Account Detail"/>
+    </div>
+  </div>
+
+  <div class="page" id="page-kyc">
+    <div class="page-meta">
+      <h2>KYC Status</h2>
+      <p>5-step verification timeline (DOCUMENT_CHECK → IDENTITY → ADDRESS → SANCTIONS → PEP) with PASSED / IN_PROGRESS / PENDING states. Risk score gauge (25/100 LOW). Auto-refreshes every 5 seconds via TanStack Query polling.</p>
+      <div class="meta-tags">
+        <span class="badge badge-green">GET /api/v1/kyc/{accountId}/status</span>
+        <span class="badge badge-blue">Polling — refetchInterval: 5000ms</span>
+        <span class="badge badge-blue">Outbox Pattern</span>
+      </div>
+    </div>
+    <div class="screen-frame">
+      <div class="screen-bar"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div><div class="url-bar">localhost:5173/kyc/PP-SAV-4821</div></div>
+      <img src="ui-screenshots/04_KycStatus.png" alt="KYC Status"/>
+    </div>
+  </div>
+
+  <div class="page" id="page-analytics">
+    <div class="page-meta">
+      <h2>Analytics Dashboard</h2>
+      <p>Platform-wide metrics from Kafka-aggregated CQRS read model. 4 KPI tiles (9,241 accounts, 94.7% KYC approval, 2.3% fraud rate), 7-day account activity line chart, KYC outcome donut, Fraud Detection bar chart — all via Recharts.</p>
+      <div class="meta-tags">
+        <span class="badge badge-green">GET /api/v1/analytics/dashboard</span>
+        <span class="badge badge-green">GET /api/v1/analytics/daily</span>
+        <span class="badge badge-blue">Recharts</span>
+        <span class="badge badge-blue">CQRS Read Model</span>
+      </div>
+    </div>
+    <div class="screen-frame">
+      <div class="screen-bar"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div><div class="url-bar">localhost:5173/analytics</div></div>
+      <img src="ui-screenshots/05_Analytics.png" alt="Analytics"/>
+    </div>
+  </div>
+
+  <div class="page" id="page-audit">
+    <div class="page-meta">
+      <h2>Audit Trail</h2>
+      <p>Immutable event log — 48,291 events, SHA-256 checksum verified per event, integrity banner. Full timeline with event type badge, actor, IP address, truncated checksum. Events sourced from all 32 Kafka topics across 7 microservices.</p>
+      <div class="meta-tags">
+        <span class="badge badge-green">GET /api/v1/audit/{accountId}</span>
+        <span class="badge badge-blue">SHA-256 Tamper Detection</span>
+        <span class="badge badge-blue">32 Kafka Topics</span>
+        <span class="badge badge-purple">integrityVerified: true</span>
+      </div>
+    </div>
+    <div class="screen-frame">
+      <div class="screen-bar"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div><div class="url-bar">localhost:5173/audit/PP-SAV-4821</div></div>
+      <img src="ui-screenshots/06_AuditTrail.png" alt="Audit Trail"/>
+    </div>
+  </div>
+
+  <!-- ══ NEW — TRANSACTION HISTORY ══ -->
+  <div class="page" id="page-txn-history">
+    <div class="page-meta">
+      <h2>Transaction History ✦ New</h2>
+      <p>Paginated transaction list for a selected account. Filter by status (chips: All · Completed · Failed · Pending · Reversed), transaction type dropdown, and date range pickers. Amount column is green for credits (DEPOSIT, INTEREST_CREDIT, incoming TRANSFER) and red for debits. Clicking any row navigates to Transaction Detail.</p>
+      <div class="meta-tags">
+        <span class="badge badge-orange">✦ New — Transaction Service</span>
+        <span class="badge badge-green">GET /api/v1/transactions/account/{accountId}?page=0&amp;size=20</span>
+        <span class="badge badge-blue">MUI Table + Pagination</span>
+        <span class="badge badge-blue">Status chips: green · red · orange · purple</span>
+        <span class="badge badge-blue">TanStack Query — paginated cache</span>
+      </div>
+    </div>
+    <div class="screen-frame">
+      <div class="screen-bar"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div><div class="url-bar">localhost:5173/transactions</div></div>
+      <div class="iframe-wrap"><iframe src="ui-screenshots/txn-history-mock.html" title="Transaction History" style="pointer-events:auto"></iframe></div>
+    </div>
+  </div>
+
+  <!-- ══ NEW — SEND MONEY ══ -->
+  <div class="page" id="page-txn-new">
+    <div class="page-meta">
+      <h2>Send Money — 3-Step Wizard ✦ New</h2>
+      <p>Multi-step transaction form with React Hook Form + Zod validation. Step 1 shows visual type-selector cards (Transfer, Deposit, Withdrawal, Bill Payment) then account/amount/description fields. Step 2 shows a full review summary before confirming. Step 3 shows success with the auto-generated reference number, or failure with a retry button.</p>
+      <div class="meta-tags">
+        <span class="badge badge-orange">✦ New — Transaction Service</span>
+        <span class="badge badge-green">POST /api/v1/transactions</span>
+        <span class="badge badge-blue">idempotencyKey = crypto.randomUUID()</span>
+        <span class="badge badge-blue">useMutation — React Query</span>
+        <span class="badge badge-yellow">Amount max: ₹10,00,000</span>
+        <span class="badge badge-purple">On success → /transactions/{id}</span>
+      </div>
+    </div>
+    <div class="screen-frame">
+      <div class="screen-bar"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div><div class="url-bar">localhost:5173/transactions/new</div></div>
+      <div class="iframe-wrap"><iframe src="ui-screenshots/txn-new-mock.html" title="Send Money" style="pointer-events:auto"></iframe></div>
+    </div>
+    <div class="info-box" style="margin-top:16px">
+      <h3>Zod Validation Schema</h3>
+      <div class="info-code">
+        <span style="color:var(--blue)">const</span> schema = z.object({<br/>
+        &nbsp;&nbsp;type: z.enum([<span style="color:var(--green)">'TRANSFER','DEPOSIT','WITHDRAWAL','BILL_PAYMENT','LOAN_PAYMENT'</span>]),<br/>
+        &nbsp;&nbsp;sourceAccountId: z.string().uuid(),<br/>
+        &nbsp;&nbsp;amount: z.number().positive().max(<span style="color:var(--yellow)">1_000_000</span>),<br/>
+        &nbsp;&nbsp;currency: z.string().default(<span style="color:var(--green)">'INR'</span>),<br/>
+        &nbsp;&nbsp;description: z.string().optional(),<br/>
+        &nbsp;&nbsp;channel: z.enum([<span style="color:var(--green)">'WEB','MOBILE_APP','API'</span>]).default(<span style="color:var(--green)">'WEB'</span>),<br/>
+        });
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ NEW — TRANSACTION DETAIL ══ -->
+  <div class="page" id="page-txn-detail">
+    <div class="page-meta">
+      <h2>Transaction Detail ✦ New</h2>
+      <p>Full transaction view with gradient header showing amount and status chip. A MUI Stepper tracks the lifecycle (INITIATED → PROCESSING → COMPLETED or FAILED/REVERSED) with timestamps at each step. Full details grid: type, channel, source/target accounts, fee, exchange rate, correlation ID. Completed transactions show a "Reverse Transaction" button that opens a confirmation dialog with a mandatory reason field.</p>
+      <div class="meta-tags">
+        <span class="badge badge-orange">✦ New — Transaction Service</span>
+        <span class="badge badge-green">GET /api/v1/transactions/{id}</span>
+        <span class="badge badge-green">POST /api/v1/transactions/{id}/reverse?reason=…</span>
+        <span class="badge badge-blue">MUI Stepper — lifecycle timeline</span>
+        <span class="badge badge-purple">Reverse only for COMPLETED status</span>
+        <span class="badge badge-blue">useMutation for reversal</span>
+      </div>
+    </div>
+    <div class="screen-frame">
+      <div class="screen-bar"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div><div class="url-bar">localhost:5173/transactions/TXN-20261209-A4F2</div></div>
+      <div class="iframe-wrap"><iframe src="ui-screenshots/txn-detail-mock.html" title="Transaction Detail" style="pointer-events:auto"></iframe></div>
+    </div>
+  </div>
+
+  <!-- ══ NEW — PDF RECEIPT ══ -->
+  <div class="page" id="page-pdf-receipt">
+    <div class="page-meta">
+      <h2>Transaction Receipt PDF ✦ New</h2>
+      <p>Server-generated A4 PDF receipt returned from the Transaction Service. Thymeleaf renders the HTML template with live transaction data, then iText 7 html2pdf converts it to a binary PDF stream. The receipt covers all 4 sections required by RBI: customer info, account info, full transaction breakdown, and audit trail — plus a digitally-signed hash, compliance disclaimers, fraud warnings, and customer support contacts.</p>
+      <div class="meta-tags">
+        <span class="badge badge-yellow">✦ New — iText 7 html2pdf + Thymeleaf 3</span>
+        <span class="badge badge-green">GET /api/v1/transactions/{id}/receipt → application/pdf</span>
+        <span class="badge badge-green">GET /api/v1/transactions/{id}/receipt/inline → view in browser</span>
+        <span class="badge badge-green">GET /api/v1/transactions/{id}/receipt/preview → HTML preview</span>
+        <span class="badge badge-green">GET /api/v1/transactions/reference/{ref}/receipt</span>
+        <span class="badge badge-blue">SHA-256 document hash — tamper-evident</span>
+        <span class="badge badge-blue">RBI / PMLA / DPDP Act 2023 compliant</span>
+        <span class="badge badge-purple">Feign → Account Service for customer enrichment</span>
+      </div>
+    </div>
+
+    <!-- PDF viewer chrome frame -->
+    <div class="screen-frame" style="border-color:rgba(227,179,65,.3)">
+      <div class="screen-bar" style="background:#1c1f26">
+        <div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div>
+        <div class="url-bar" style="color:var(--yellow)">GET /api/v1/transactions/TXN-20261209-A4F2/receipt · Content-Type: application/pdf</div>
+        <div style="display:flex;gap:6px;margin-left:8px">
+          <div style="padding:3px 10px;background:#21262d;border-radius:4px;font-size:11px;color:var(--muted);border:1px solid var(--border)">⬇ Download</div>
+          <div style="padding:3px 10px;background:#21262d;border-radius:4px;font-size:11px;color:var(--muted);border:1px solid var(--border)">🖨 Print</div>
+        </div>
+      </div>
+      <div class="iframe-wrap" style="background:#e8ecf0"><iframe src="pdf-templates/transaction-receipt.html" title="PDF Receipt" style="pointer-events:auto"></iframe></div>
+    </div>
+
+    <!-- Tech details -->
+    <div class="info-box" style="margin-top:20px">
+      <h3>PDF Generation Pipeline</h3>
+      <div class="info-grid">
+        <div><span style="color:var(--green);font-weight:600">1. Controller</span><br/>
+          <code style="font-size:11px">GET /{id}/receipt</code> → extracts IP + User-Agent from request headers</div>
+        <div><span style="color:var(--green);font-weight:600">2. PdfReceiptService</span><br/>
+          Fetches Transaction (PostgreSQL) + AccountDetail (Feign → Account Service), builds <code style="font-size:11px">ReceiptContext</code></div>
+        <div><span style="color:var(--blue);font-weight:600">3. Thymeleaf Engine</span><br/>
+          <code style="font-size:11px">SpringTemplateEngine.process("transaction-receipt", ctx)</code> → rendered HTML string</div>
+        <div><span style="color:var(--yellow);font-weight:600">4. iText 7 html2pdf</span><br/>
+          <code style="font-size:11px">HtmlConverter.convertToPdf(html, baos, props)</code> → PDF bytes</div>
+        <div><span style="color:var(--purple);font-weight:600">5. Response</span><br/>
+          <code style="font-size:11px">Content-Disposition: attachment; filename="PulsePay-Receipt-{id}.pdf"</code></div>
+        <div><span style="color:var(--muted);font-weight:600">6. Fallback</span><br/>
+          Account Service unavailable → Feign fallback returns "N/A" fields; PDF still generates successfully</div>
+      </div>
+      <div class="info-code" style="margin-top:14px;line-height:2">
+        <span style="color:var(--muted)">// 4 REST endpoints — same service, different Content-Disposition headers</span><br/>
+        <span style="color:var(--blue)">GET</span> <span style="color:var(--green)">/api/v1/transactions/{id}/receipt</span>          <span style="color:var(--muted)">→ attachment (download)</span><br/>
+        <span style="color:var(--blue)">GET</span> <span style="color:var(--green)">/api/v1/transactions/{id}/receipt/inline</span>  <span style="color:var(--muted)">→ inline (browser PDF viewer)</span><br/>
+        <span style="color:var(--blue)">GET</span> <span style="color:var(--green)">/api/v1/transactions/{id}/receipt/preview</span> <span style="color:var(--muted)">→ HTML (debug, no PDF overhead)</span><br/>
+        <span style="color:var(--blue)">GET</span> <span style="color:var(--green)">/api/v1/transactions/reference/{ref}/receipt</span> <span style="color:var(--muted)">→ lookup by reference number</span>
+      </div>
+    </div>
+
+    <!-- Receipt sections breakdown -->
+    <div class="info-box" style="margin-top:16px">
+      <h3>Receipt Sections</h3>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px">
+        <div style="background:#0d1117;border-radius:8px;padding:12px;border:1px solid var(--border)">
+          <div style="font-size:11px;font-weight:700;color:#e6edf3;margin-bottom:6px">👤 Customer</div>
+          <div style="font-size:11px;color:var(--muted);line-height:1.7">Customer ID<br/>Full Name<br/>Mobile<br/>Email</div>
+        </div>
+        <div style="background:#0d1117;border-radius:8px;padding:12px;border:1px solid var(--border)">
+          <div style="font-size:11px;font-weight:700;color:#e6edf3;margin-bottom:6px">🏦 Account</div>
+          <div style="font-size:11px;color:var(--muted);line-height:1.7">Account Number<br/>Account Type<br/>Branch Code<br/>IFSC Code</div>
+        </div>
+        <div style="background:#0d1117;border-radius:8px;padding:12px;border:1px solid var(--border)">
+          <div style="font-size:11px;font-weight:700;color:#e6edf3;margin-bottom:6px">⇄ Transaction</div>
+          <div style="font-size:11px;color:var(--muted);line-height:1.7">Reference / UUID<br/>Type + Status<br/>Amount + Fee<br/>Timestamps</div>
+        </div>
+        <div style="background:#0d1117;border-radius:8px;padding:12px;border:1px solid var(--border)">
+          <div style="font-size:11px;font-weight:700;color:#e6edf3;margin-bottom:6px">🔍 Audit</div>
+          <div style="font-size:11px;color:var(--muted);line-height:1.7">Created By<br/>Channel (WEB/API)<br/>IP Address<br/>Device Info</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ══ NEW — PROFILE ══ -->
+  <div class="page" id="page-profile">
+    <div class="page-meta">
+      <h2>User Profile ✦ New</h2>
+      <p>Displays avatar with initials, full name, verification badges (email + phone), member-since date, and last-login timestamp. The right panel shows editable personal information with an inline edit form (React Hook Form + Zod) and an Account Security card linking to the Security Settings page. Profile data is fetched from <code style="background:#21262d;padding:2px 6px;border-radius:4px;font-size:12px">GET /api/v1/users/profile</code> via TanStack Query.</p>
+      <div class="meta-tags">
+        <span class="badge badge-orange">✦ New — pulsepay-user-service</span>
+        <span class="badge badge-green">GET /api/v1/users/profile</span>
+        <span class="badge badge-green">PUT /api/v1/users/profile</span>
+        <span class="badge badge-blue">React Hook Form + Zod</span>
+        <span class="badge badge-blue">TanStack Query — staleTime 60s</span>
+      </div>
+    </div>
+    <div class="screen-frame">
+      <div class="screen-bar"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div><div class="url-bar">localhost:5173/profile</div></div>
+      <div class="iframe-wrap"><iframe src="ui-screenshots/profile-mock.html" title="Profile" style="pointer-events:auto"></iframe></div>
+    </div>
+  </div>
+
+  <!-- ══ NEW — SECURITY SETTINGS ══ -->
+  <div class="page" id="page-security">
+    <div class="page-meta">
+      <h2>Security Settings ✦ New</h2>
+      <p>Change-password form with live 5-segment strength bar and inline checklist (8+ chars, uppercase, lowercase, number, special character). Passwords are hidden by default with a show/hide toggle. Zod validates all three fields and cross-validates new vs confirm match before submission. An Active Sessions card lists all signed-in devices (demo shows current browser session).</p>
+      <div class="meta-tags">
+        <span class="badge badge-orange">✦ New — pulsepay-user-service</span>
+        <span class="badge badge-green">POST /api/v1/users/change-password</span>
+        <span class="badge badge-blue">Password strength: 5-segment live bar</span>
+        <span class="badge badge-blue">Zod — cross-field confirm match</span>
+        <span class="badge badge-purple">useMutation — React Query</span>
+      </div>
+    </div>
+    <div class="screen-frame">
+      <div class="screen-bar"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div><div class="url-bar">localhost:5173/settings/security</div></div>
+      <div class="iframe-wrap"><iframe src="ui-screenshots/security-mock.html" title="Security Settings" style="pointer-events:auto"></iframe></div>
+    </div>
+  </div>
+
+  <!-- ══ NEW — FORGOT PASSWORD ══ -->
+  <div class="page" id="page-forgot-password">
+    <div class="page-meta">
+      <h2>Forgot Password ✦ New</h2>
+      <p>Public page (no JWT required). Email entry with Zod validation transitions to a success state showing "Check Your Email" with the submitted address. In demo mode the success state is always shown after 1 second. When DEMO_MODE=false the form calls <code style="background:#21262d;padding:2px 6px;border-radius:4px;font-size:12px">POST /api/v1/users/forgot-password</code> which triggers a Kafka event that the notification service consumes to send the email. A "Forgot your password?" link on LoginPage navigates here.</p>
+      <div class="meta-tags">
+        <span class="badge badge-orange">✦ New — pulsepay-user-service</span>
+        <span class="badge badge-blue">Public — no JWT needed</span>
+        <span class="badge badge-green">POST /api/v1/users/forgot-password</span>
+        <span class="badge badge-purple">Kafka → Notification Service sends email</span>
+        <span class="badge badge-yellow">Token expires in 60 minutes</span>
+      </div>
+    </div>
+    <div class="screen-frame">
+      <div class="screen-bar"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div><div class="url-bar">localhost:5173/forgot-password</div></div>
+      <div class="iframe-wrap"><iframe src="ui-screenshots/forgot-password-mock.html" title="Forgot Password" style="pointer-events:auto"></iframe></div>
+    </div>
+  </div>
+
+  <!-- ══ NEW — RESET PASSWORD ══ -->
+  <div class="page" id="page-reset-password">
+    <div class="page-meta">
+      <h2>Reset Password ✦ New</h2>
+      <p>Reached via the email link: <code style="background:#21262d;padding:2px 6px;border-radius:4px;font-size:12px">/reset-password?token=…</code>. Reads the token from <code style="background:#21262d;padding:2px 6px;border-radius:4px;font-size:12px">useSearchParams()</code>. Requires new password + confirm (both visible-toggle, Zod validated). On success transitions to a "Password Reset!" confirmation state with a "Sign In" button. In production mode, missing token shows an error immediately.</p>
+      <div class="meta-tags">
+        <span class="badge badge-orange">✦ New — pulsepay-user-service</span>
+        <span class="badge badge-blue">Public — token from query param</span>
+        <span class="badge badge-green">POST /api/v1/users/reset-password</span>
+        <span class="badge badge-blue">useSearchParams — React Router v6</span>
+        <span class="badge badge-blue">Password strength: same 5-segment bar</span>
+      </div>
+    </div>
+    <div class="screen-frame">
+      <div class="screen-bar"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div><div class="url-bar">localhost:5173/reset-password?token=abc123…</div></div>
+      <div class="iframe-wrap"><iframe src="ui-screenshots/reset-password-mock.html" title="Reset Password" style="pointer-events:auto"></iframe></div>
+    </div>
+  </div>
+
+  <!-- ══ NEW — NOTIFICATIONS ══ -->
+  <div class="page" id="page-notifications">
+    <div class="page-meta">
+      <h2>Notifications ✦ New</h2>
+      <p>Full notification inbox with All / Unread filter chips. Unread items are highlighted with a left border and darker background; clicking them marks as read via <code style="background:#21262d;padding:2px 6px;border-radius:4px;font-size:12px">useMutation</code>. "Mark All Read" button clears all. Each notification shows a type-colored avatar icon (transaction, KYC, security, fraud, system), title, message, relative timestamp, and type badge. A <code style="background:#21262d;padding:2px 6px;border-radius:4px;font-size:12px">NotificationBell</code> in the AppBar shows a live unread badge and a 5-notification popover preview.</p>
+      <div class="meta-tags">
+        <span class="badge badge-orange">✦ New — pulsepay-notification-service</span>
+        <span class="badge badge-green">GET /api/v1/notifications</span>
+        <span class="badge badge-green">POST /api/v1/notifications/{id}/read</span>
+        <span class="badge badge-blue">5 notification types: TXN · KYC · SECURITY · FRAUD · SYSTEM</span>
+        <span class="badge badge-blue">NotificationBell — refetchInterval 5min</span>
+        <span class="badge badge-purple">TanStack Query — optimistic invalidation</span>
+      </div>
+    </div>
+    <div class="screen-frame">
+      <div class="screen-bar"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div><div class="url-bar">localhost:5173/notifications</div></div>
+      <div class="iframe-wrap"><iframe src="ui-screenshots/notifications-mock.html" title="Notifications" style="pointer-events:auto"></iframe></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Lightbox -->
+<div class="lightbox" id="lightbox" onclick="closeLight(event)">
+  <div class="lightbox-inner" id="lightbox-inner">
+    <button class="lightbox-close" onclick="closeLightbox()">✕</button>
+    <div id="lightbox-content"></div>
+    <div class="lightbox-nav" id="lightbox-nav"></div>
+  </div>
+</div>
+
+<script>
+// Scale iframes to fit their wrapper (gallery cards)
+function scaleIframes() {
+  document.querySelectorAll('.iframe-wrap').forEach(wrap => {
+    const iframe = wrap.querySelector('iframe');
+    if (!iframe) return;
+    const scale = wrap.offsetWidth / 1440;
+    iframe.style.transform = `scale(${scale})`;
+    wrap.style.height = `${Math.round(810 * scale)}px`;
+  });
+  // Also scale lightbox iframes
+  document.querySelectorAll('.lb-iframe-wrap').forEach(wrap => {
+    const iframe = wrap.querySelector('.lb-iframe');
+    if (!iframe) return;
+    const scale = wrap.offsetWidth / 1440;
+    iframe.style.transform = `scale(${scale})`;
+    wrap.style.height = `${Math.round(810 * scale)}px`;
+  });
+}
+const ro = new ResizeObserver(scaleIframes);
+document.querySelectorAll('.iframe-wrap').forEach(w => ro.observe(w));
+scaleIframes();
+
+const SCREENS = [
+  { type:'img', src:'ui-screenshots/07_Login.png', label:'Login' },
+  { type:'img', src:'ui-screenshots/07b_OtpVerify.png', label:'OTP Verify' },
+  { type:'img', src:'ui-screenshots/08_Register.png', label:'Register' },
+  { type:'img', src:'ui-screenshots/09_AfterLogin_Dashboard.png', label:'Dashboard' },
+  { type:'img', src:'ui-screenshots/02_OpenAccount.png', label:'Open Account' },
+  { type:'img', src:'ui-screenshots/03_AccountDetail.png', label:'Account Detail' },
+  { type:'img', src:'ui-screenshots/04_KycStatus.png', label:'KYC Status' },
+  { type:'img', src:'ui-screenshots/05_Analytics.png', label:'Analytics' },
+  { type:'img', src:'ui-screenshots/06_AuditTrail.png', label:'Audit Trail' },
+  { type:'iframe', src:'ui-screenshots/txn-history-mock.html', label:'Transaction History' },
+  { type:'iframe', src:'ui-screenshots/txn-new-mock.html', label:'Send Money' },
+  { type:'iframe', src:'ui-screenshots/txn-detail-mock.html', label:'Transaction Detail' },
+  { type:'iframe', src:'pdf-templates/transaction-receipt.html', label:'Transaction Receipt PDF' },
+  { type:'iframe', src:'ui-screenshots/profile-mock.html', label:'User Profile' },
+  { type:'iframe', src:'ui-screenshots/security-mock.html', label:'Security Settings' },
+  { type:'iframe', src:'ui-screenshots/forgot-password-mock.html', label:'Forgot Password' },
+  { type:'iframe', src:'ui-screenshots/reset-password-mock.html', label:'Reset Password' },
+  { type:'iframe', src:'ui-screenshots/notifications-mock.html', label:'Notifications' },
+];
+let currentIdx = 0;
+
+function show(id, el) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  el.classList.add('active');
+}
+
+function renderLightboxContent(idx) {
+  const s = SCREENS[idx];
+  const content = document.getElementById('lightbox-content');
+  if (s.type === 'img') {
+    content.innerHTML = `<img src="${s.src}" alt="${s.label}" style="width:100%;border-radius:10px;box-shadow:0 24px 80px rgba(0,0,0,.8)"/>`;
+  } else if (s.type === 'iframe') {
+    content.innerHTML = `
+      <div style="border-radius:10px;overflow:hidden;box-shadow:0 24px 80px rgba(0,0,0,.8);background:#f5f5f5">
+        <div style="background:#21262d;padding:8px 14px;display:flex;align-items:center;gap:7px">
+          <div style="width:11px;height:11px;border-radius:50%;background:#f85149"></div>
+          <div style="width:11px;height:11px;border-radius:50%;background:#e3b341"></div>
+          <div style="width:11px;height:11px;border-radius:50%;background:#3fb950"></div>
+          <div style="flex:1;background:#0d1117;border-radius:5px;padding:4px 10px;font-size:11px;color:#8b949e;margin:0 10px;font-family:Consolas,monospace">${s.src.replace('ui-screenshots/','').replace('-mock.html','')}.tsx</div>
+        </div>
+        <div class="lb-iframe-wrap" style="position:relative;overflow:hidden">
+          <iframe src="${s.src}" class="lb-iframe" style="width:1440px;height:810px;border:none;transform-origin:top left;pointer-events:none"></iframe>
+        </div>
+      </div>`;
+  } else {
+    content.innerHTML = `
+      <div class="lightbox-placeholder">
+        <div style="font-size:64px;opacity:.5">${s.icon}</div>
+        <div style="background:rgba(63,185,80,.12);color:#3fb950;border:1px solid rgba(63,185,80,.25);border-radius:20px;padding:6px 16px;font-size:13px;font-weight:600">✦ New Page</div>
+        <div style="font-size:20px;font-weight:700;color:#e6edf3">${s.label}</div>
+      </div>`;
+  }
+}
+
+function openLight(idx) {
+  currentIdx = idx;
+  renderLightboxContent(idx);
+  document.getElementById('lightbox').classList.add('open');
+  buildDots();
+  requestAnimationFrame(scaleIframes);
+}
+function closeLightbox() { document.getElementById('lightbox').classList.remove('open'); }
+function closeLight(e) { if (e.target === document.getElementById('lightbox')) closeLightbox(); }
+function buildDots() {
+  document.getElementById('lightbox-nav').innerHTML = SCREENS.map((_, i) =>
+    `<button class="lightbox-dot ${i===currentIdx?'active':''}" onclick="navLight(${i})"></button>`
+  ).join('');
+}
+function navLight(idx) {
+  currentIdx = idx;
+  renderLightboxContent(idx);
+  buildDots();
+  requestAnimationFrame(scaleIframes);
+}
+document.addEventListener('keydown', e => {
+  if (!document.getElementById('lightbox').classList.contains('open')) return;
+  if (e.key === 'ArrowRight') navLight((currentIdx+1) % SCREENS.length);
+  if (e.key === 'ArrowLeft')  navLight((currentIdx-1+SCREENS.length) % SCREENS.length);
+  if (e.key === 'Escape') closeLightbox();
+});
+</script>
+</body>
+</html>

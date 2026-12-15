@@ -1,0 +1,64 @@
+server:
+  port: 8761
+  shutdown: graceful
+
+spring:
+  profiles:
+    active: dev
+
+  application:
+    name: pulsepay-service-discovery
+
+  autoconfigure:
+    exclude:
+      - org.springframework.cloud.client.discovery.simple.SimpleDiscoveryClientAutoConfiguration
+
+  # Basic security – protects the Eureka dashboard and REST API
+  security:
+    user:
+      name: ${EUREKA_USER:eurekauser}
+      password: ${EUREKA_PASSWORD:eurekapass}
+
+eureka:
+  instance:
+    hostname: ${EUREKA_HOSTNAME:localhost}
+    prefer-ip-address: false
+  client:
+    # Standalone mode – do not register with another Eureka node or fetch registry
+    register-with-eureka: false
+    fetch-registry: false
+    service-url:
+      defaultZone: http://${spring.security.user.name}:${spring.security.user.password}@${eureka.instance.hostname}:${server.port}/eureka/
+  server:
+    # Enable the Eureka dashboard
+    enable-self-preservation: true
+    # Reduce wait times for development; tune for production
+    renewal-percent-threshold: 0.85
+    renewal-threshold-update-interval-ms: 15000
+    eviction-interval-timer-in-ms: 5000
+    response-cache-update-interval-ms: 3000
+    response-cache-auto-expiration-in-seconds: 180
+    # Number of replicas (0 = standalone)
+    peer-eureka-nodes-update-interval-ms: 10000
+    wait-time-in-ms-when-sync-empty: 0
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,env
+  endpoint:
+    health:
+      show-details: always
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+
+#logging:
+#  level:
+#    com.netflix.eureka: WARN
+#    com.netflix.discovery: WARN
+#    org.springframework.cloud.netflix: INFO
+#    com.pulsepay: INFO

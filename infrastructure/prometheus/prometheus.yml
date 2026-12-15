@@ -1,0 +1,174 @@
+# =============================================================================
+#  Banking EDA Platform – Prometheus Configuration
+#  Scrapes metrics from all 6 microservices, Kafka JMX exporter,
+#  PostgreSQL exporter, Redis exporter, and Spring Boot Actuator endpoints.
+# =============================================================================
+
+global:
+  scrape_interval:     15s      # How frequently to scrape targets by default
+  evaluation_interval: 15s     # How frequently to evaluate rules
+  scrape_timeout:      10s
+
+  # Attach these labels to any time series or alerts when communicating
+  # with external systems (Alertmanager, remote storage, etc.)
+  external_labels:
+    environment: "local-dev"
+    platform:    "banking-eda"
+
+# ─── Alertmanager (placeholder – wire up your own Alertmanager instance) ───────
+# alerting:
+#   alertmanagers:
+#     - static_configs:
+#         - targets: ["alertmanager:9093"]
+
+# ─── Rule files ────────────────────────────────────────────────────────────────
+rule_files:
+  # - "rules/banking_alerts.yml"
+
+# ─── Scrape configurations ─────────────────────────────────────────────────────
+scrape_configs:
+
+  # ── Prometheus self-monitoring ──────────────────────────────────────────────
+  - job_name: "prometheus"
+    static_configs:
+      - targets: ["localhost:9090"]
+    metrics_path: /metrics
+
+  # ── Service Discovery (Eureka) ────────────────────────────────────────────────
+  - job_name: "service-discovery"
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["pulsepay-service-discovery:8761"]
+        labels:
+          service:     "service-discovery"
+          environment: "local-dev"
+
+  # ── API Gateway ────────────────────────────────────────────────────────────
+  - job_name: "api-gateway"
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["pulsepay-api-gateway:8080"]
+        labels:
+          service:     "api-gateway"
+          environment: "local-dev"
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: instance
+
+  # ── Account Service ────────────────────────────────────────────────────────
+  - job_name: "account-service"
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["pulsepay-account-service:8081"]
+        labels:
+          service:     "account-service"
+          environment: "local-dev"
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: instance
+
+  # ── KYC Service ────────────────────────────────────────────────────────────
+  - job_name: "kyc-service"
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["pulsepay-kyc-service:8082"]
+        labels:
+          service:     "kyc-service"
+          environment: "local-dev"
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: instance
+
+  # ── Notification Service ───────────────────────────────────────────────────
+  - job_name: "notification-service"
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["pulsepay-notification-service:8083"]
+        labels:
+          service:     "notification-service"
+          environment: "local-dev"
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: instance
+
+  # ── Fraud Service ──────────────────────────────────────────────────────────
+  - job_name: "fraud-service"
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["pulsepay-fraud-service:8084"]
+        labels:
+          service:     "fraud-service"
+          environment: "local-dev"
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: instance
+
+  # ── Audit Service ──────────────────────────────────────────────────────────
+  - job_name: "audit-service"
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["pulsepay-audit-service:8085"]
+        labels:
+          service:     "audit-service"
+          environment: "local-dev"
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: instance
+
+  # ── Analytics Service ──────────────────────────────────────────────────────
+  - job_name: "analytics-service"
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["pulsepay-analytics-service:8086"]
+        labels:
+          service:     "analytics-service"
+          environment: "local-dev"
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: instance
+
+  # ── Kafka JMX Metrics (via JMX Exporter sidecar – port 9101 on broker) ─────
+  # To enable: add prom/jmx_exporter as a sidecar or use JMX_PORT=9101 on the broker
+  - job_name: "kafka-broker"
+    static_configs:
+      - targets: ["kafka:9101"]
+        labels:
+          service:     "kafka"
+          environment: "local-dev"
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: "kafka_.*"
+        action: keep
+
+  # ── Kafka Consumer Lag (via kafka-lag-exporter or Kafka UI metrics) ─────────
+  # Uncomment when kafka-lag-exporter is added to docker-compose
+  # - job_name: "kafka-lag-exporter"
+  #   static_configs:
+  #     - targets: ["kafka-lag-exporter:9999"]
+  #       labels:
+  #         service: "kafka-lag-exporter"
+
+  # ── PostgreSQL Exporter ────────────────────────────────────────────────────
+  # Uncomment when postgres_exporter is added to docker-compose
+  # - job_name: "postgres"
+  #   static_configs:
+  #     - targets: ["postgres-exporter:9187"]
+  #       labels:
+  #         service: "postgresql"
+
+  # ── Redis Exporter ─────────────────────────────────────────────────────────
+  # Uncomment when redis_exporter is added to docker-compose
+  # - job_name: "redis"
+  #   static_configs:
+  #     - targets: ["redis-exporter:9121"]
+  #       labels:
+  #         service: "redis"
+
+  # ── Zipkin ─────────────────────────────────────────────────────────────────
+  - job_name: "zipkin"
+    metrics_path: /prometheus
+    static_configs:
+      - targets: ["zipkin:9411"]
+        labels:
+          service:     "zipkin"
+          environment: "local-dev"

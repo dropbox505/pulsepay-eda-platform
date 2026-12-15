@@ -1,0 +1,89 @@
+spring:
+  profiles:
+    active: dev
+  application:
+    name: pulsepay-user-service
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:pkc-56d1g.eastus.azure.confluent.cloud:9092}
+    properties:
+      sasl.mechanism: PLAIN
+      security.protocol: SASL_SSL
+
+server:
+  port: ${SERVER_PORT:8088}
+  servlet:
+    context-path: /
+  compression:
+    enabled: true
+    mime-types: application/json,text/plain
+  error:
+    include-message: never
+    include-binding-errors: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: when_authorized
+#  tracing:
+#    sampling:
+#      probability: 1.0
+#  zipkin:
+#    tracing:
+#      endpoint: http://localhost:9411/api/v2/spans
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+    register-with-eureka: true
+    fetch-registry: true
+  instance:
+    prefer-ip-address: true
+    instance-id: ${spring.application.name}:${server.port:8091}
+    health-check-url-path: /actuator/health
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    enabled: true
+    operations-sorter: method
+    tags-sorter: alpha
+  show-actuator: false
+
+jwt:
+  issuer: pulsepay-user-service
+  access-token:
+    expiration: 86400000
+  refresh-token:
+    expiration: 604800000
+
+otp:
+  ttl-seconds: 300
+  rate-limit-window: 60
+  max-attempts: 3
+
+password-reset:
+  token-expiry-minutes: 60
+
+kafka:
+  topics:
+    user-events: ${KAFKA_TOPIC_USER_EVENTS:user.events}
+  sasl:
+    username: ${KAFKA_API_KEY:TO6AB2CRKUMRSM72}
+    password: ${KAFKA_API_SECRET:cfltIMdtENGc0yKcSt6TEfS99Y8S4DbfepgqJN6867sgo+5Urb6/Q7UhvRtlx1Xw}
+  producer:
+    max-block-ms: 30000
+    request-timeout-ms: 30000
+    delivery-timeout-ms: 120000
+  admin:
+    fail-fast: false
+
+app:
+  password-reset:
+    base-url: ${APP_BASE_URL:http://localhost:3000}

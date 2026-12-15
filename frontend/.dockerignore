@@ -1,0 +1,105 @@
+# ============================================================
+# .dockerignore — frontend (React 19 + Vite)
+# Production-grade — multi-stage Node build
+# ============================================================
+
+# --- Version control ---
+.git
+.gitignore
+.gitattributes
+.gitmodules
+
+# --- IDE & editor ---
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# --- Node dependencies (reinstalled inside Docker) ---
+node_modules/
+.pnp
+.pnp.js
+.yarn/cache
+.yarn/unplugged
+.yarn/build-state.yml
+
+# --- Build output (rebuilt inside Docker multi-stage) ---
+dist/
+build/
+.vite/
+
+# --- TypeScript build cache ---
+*.tsbuildinfo
+tsconfig.tsbuildinfo
+
+# --- Test coverage ---
+coverage/
+.nyc_output/
+
+# --- Logs ---
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.pnpm-debug.log*
+logs/
+
+# --- OS artifacts ---
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- Environment & secrets (never bake into image) ---
+.env
+.env.*
+.env.local
+.env.development
+.env.development.local
+.env.test
+.env.test.local
+.env.production
+.env.production.local
+.env.staging
+
+# --- Documentation ---
+*.md
+README*
+CHANGELOG*
+
+# --- Docker files (prevent recursive context) ---
+Dockerfile
+Dockerfile.*
+docker-compose*.yml
+docker-compose*.yaml
+.dockerignore
+
+# --- CI/CD ---
+.github/
+.gitlab-ci.yml
+.travis.yml
+.circleci/
+Jenkinsfile
+.drone.yml
+azure-pipelines.yml
+
+# --- Kubernetes / Helm ---
+k8s/
+helm/
+kubernetes/
+manifests/
+
+# --- Storybook ---
+.storybook/
+storybook-static/
+
+# --- Playwright / Cypress E2E ---
+playwright-report/
+test-results/
+cypress/videos/
+cypress/screenshots/
+
+# --- Temp files ---
+*.tmp
+*.bak
+*.orig

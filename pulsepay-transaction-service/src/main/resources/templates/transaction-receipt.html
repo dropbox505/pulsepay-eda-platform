@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=794px"/>
+  <title th:text="'Transaction Receipt — ' + ${receipt.transaction.referenceNumber}">Receipt</title>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:'Arial','Helvetica Neue',Helvetica,sans-serif;font-size:11px;color:#1a1a2e;background:#f0f4f8;display:flex;justify-content:center;padding:24px 0 48px}
+    .page{width:794px;min-height:1123px;background:#ffffff;position:relative;overflow:hidden;box-shadow:0 4px 32px rgba(0,0,0,.18)}
+    .watermark{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-40deg);font-size:88px;font-weight:900;color:rgba(21,101,192,0.04);white-space:nowrap;pointer-events:none;letter-spacing:10px;z-index:0;user-select:none}
+    .page-body{position:relative;z-index:1}
+
+    /* Header */
+    .doc-header{background:linear-gradient(135deg,#0d2137 0%,#0d47a1 60%,#1565c0 100%);color:#fff}
+    .header-top{display:flex;align-items:center;justify-content:space-between;padding:20px 32px 16px;border-bottom:1px solid rgba(255,255,255,.12)}
+    .bank-brand{display:flex;align-items:center;gap:14px}
+    .bank-logo{width:48px;height:48px;border-radius:12px;background:rgba(255,255,255,.15);border:2px solid rgba(255,255,255,.3);display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:900;color:#fff;flex-shrink:0}
+    .bank-name{font-size:21px;font-weight:800;letter-spacing:.4px}
+    .bank-tagline{font-size:10px;color:rgba(255,255,255,.6);margin-top:2px}
+    .bank-reg{text-align:right;font-size:9px;color:rgba(255,255,255,.55);line-height:1.7}
+    .bank-reg strong{color:rgba(255,255,255,.8)}
+    .header-bottom{display:flex;align-items:center;justify-content:space-between;padding:12px 32px 18px}
+    .doc-title{font-size:15px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:rgba(255,255,255,.95)}
+    .doc-subtitle{font-size:10px;color:rgba(255,255,255,.5);margin-top:2px;letter-spacing:.4px}
+    .doc-meta{display:flex;gap:20px;align-items:center}
+    .meta-item{text-align:right}
+    .meta-label{font-size:9px;color:rgba(255,255,255,.5);text-transform:uppercase;letter-spacing:.4px}
+    .meta-value{font-size:11px;font-weight:700;color:rgba(255,255,255,.9);margin-top:1px}
+    .meta-ref{font-family:'Courier New',monospace;font-size:11px;font-weight:700;color:#90caf9}
+
+    /* Status badges */
+    .status-badge{display:inline-flex;align-items:center;gap:5px;border-radius:20px;padding:5px 14px;font-size:11px;font-weight:700;letter-spacing:.5px;text-transform:uppercase}
+    .status-dot{width:7px;height:7px;border-radius:50%}
+    .status-completed{background:rgba(76,175,80,.2);border:1.5px solid #4caf50;color:#a5d6a7}
+    .status-completed .status-dot{background:#4caf50}
+    .status-failed{background:rgba(244,67,54,.2);border:1.5px solid #f44336;color:#ef9a9a}
+    .status-failed .status-dot{background:#f44336}
+    .status-pending{background:rgba(255,152,0,.2);border:1.5px solid #ff9800;color:#ffcc80}
+    .status-pending .status-dot{background:#ff9800}
+    .status-reversed{background:rgba(156,39,176,.2);border:1.5px solid #9c27b0;color:#ce93d8}
+    .status-reversed .status-dot{background:#9c27b0}
+    .status-processing{background:rgba(33,150,243,.2);border:1.5px solid #2196f3;color:#90caf9}
+    .status-processing .status-dot{background:#2196f3}
+    .status-initiated{background:rgba(96,125,139,.2);border:1.5px solid #90a4ae;color:#cfd8dc}
+    .status-initiated .status-dot{background:#90a4ae}
+
+    /* Secure band */
+    .secure-band{background:linear-gradient(90deg,#1565c0,#0d47a1,#1565c0);padding:4px 32px;display:flex;align-items:center;justify-content:space-between}
+    .secure-text{font-size:8px;color:rgba(255,255,255,.6);display:flex;align-items:center;gap:5px}
+    .secure-dot{width:5px;height:5px;border-radius:50%;background:#69f0ae;flex-shrink:0}
+
+    /* Amount banner */
+    .amount-banner{background:#f8faff;border-top:3px solid #1565c0;border-bottom:1px solid #e3eaf5;padding:16px 32px;display:flex;align-items:center;justify-content:space-between}
+    .amount-label{font-size:10px;color:#607d8b;text-transform:uppercase;letter-spacing:.5px;font-weight:600;margin-bottom:4px}
+    .amount-main{display:flex;align-items:baseline;gap:4px}
+    .amount-currency-sym{font-size:18px;font-weight:700;color:#1565c0}
+    .amount-value{font-size:36px;font-weight:900;color:#0d2137;letter-spacing:-1px}
+    .amount-breakdown{text-align:right}
+    .breakdown-row{display:flex;justify-content:space-between;gap:40px;font-size:10px;color:#607d8b;padding:2px 0}
+    .breakdown-row strong{color:#37474f;font-weight:600}
+    .breakdown-total{font-size:11px;font-weight:700;color:#0d2137;border-top:1px solid #cfd8dc;padding-top:5px;margin-top:4px}
+
+    /* Content */
+    .content{padding:20px 32px 24px}
+
+    /* Section */
+    .section{margin-bottom:14px;border:1px solid #dde4f0;border-radius:6px;overflow:hidden}
+    .section-header{background:linear-gradient(90deg,#0d2137 0%,#1a3a5c 100%);padding:7px 14px;display:flex;align-items:center;gap:8px}
+    .section-icon{width:18px;height:18px;border-radius:4px;background:rgba(255,255,255,.15);display:flex;align-items:center;justify-content:center;font-size:10px;flex-shrink:0}
+    .section-title{font-size:10px;font-weight:700;color:rgba(255,255,255,.95);text-transform:uppercase;letter-spacing:1px}
+
+    /* Detail table */
+    .detail-table{width:100%;border-collapse:collapse}
+    .detail-table td{padding:8px 14px;border-right:1px solid #eef1f8;border-bottom:1px solid #eef1f8;vertical-align:top;width:25%}
+    .detail-table tr:last-child td{border-bottom:none}
+    .detail-table td:last-child{border-right:none}
+    .detail-table tr:nth-child(even) td{background:#fafbff}
+    .field-label{font-size:8.5px;font-weight:700;color:#90a4ae;text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px}
+    .field-value{font-size:11px;font-weight:600;color:#1a2744;line-height:1.4}
+    .field-mono{font-family:'Courier New',monospace;font-size:10px;font-weight:700;color:#1565c0}
+    .field-muted{color:#607d8b;font-weight:400}
+    .field-large{font-size:14px;font-weight:800;color:#0d2137}
+    .field-green{color:#2e7d32;font-weight:700}
+    .field-red{color:#c62828;font-weight:700}
+
+    /* Type & channel badges */
+    .type-badge{display:inline-flex;align-items:center;border-radius:4px;padding:2px 8px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.3px}
+    .type-transfer{background:#e3f2fd;color:#0d47a1;border:1px solid #90caf9}
+    .type-deposit{background:#e8f5e9;color:#1b5e20;border:1px solid #a5d6a7}
+    .type-withdrawal{background:#fce4ec;color:#880e4f;border:1px solid #f48fb1}
+    .type-bill-payment{background:#fff3e0;color:#e65100;border:1px solid #ffcc80}
+    .type-loan-payment{background:#e8eaf6;color:#1a237e;border:1px solid #9fa8da}
+    .type-interest-credit{background:#f3e5f5;color:#4a148c;border:1px solid #ce93d8}
+    .channel-badge{display:inline-flex;align-items:center;border-radius:4px;padding:2px 8px;font-size:10px;font-weight:700;text-transform:uppercase;background:#e8eaf6;color:#1a237e;border:1px solid #9fa8da}
+
+    /* Remarks */
+    .remarks-box{background:#fafbff;border-left:3px solid #1565c0;border-radius:0 4px 4px 0;padding:6px 10px;font-size:10.5px;color:#37474f;font-style:italic;line-height:1.5}
+
+    /* Failure box */
+    .failure-box{background:#fff8f8;border-left:3px solid #c62828;border-radius:0 4px 4px 0;padding:6px 10px;font-size:10.5px;color:#c62828;line-height:1.5}
+
+    /* Verify row */
+    .verify-row{display:flex;gap:16px;margin-bottom:14px;align-items:stretch}
+    .qr-box{width:106px;min-height:106px;border:2px dashed #cfd8dc;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;flex-shrink:0;background:#fafbff}
+    .qr-inner{width:72px;height:72px;background:#e8eaf6;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:36px}
+    .qr-label{font-size:8px;color:#90a4ae;text-align:center;font-weight:600;letter-spacing:.2px;line-height:1.4}
+    .sig-box{flex:1;border:1px solid #dde4f0;border-radius:8px;overflow:hidden;display:flex}
+    .sig-cell{padding:12px 16px;flex:1;display:flex;flex-direction:column;justify-content:space-between}
+    .sig-label{font-size:8.5px;color:#90a4ae;text-transform:uppercase;letter-spacing:.5px;font-weight:700}
+    .sig-name{font-size:12px;font-weight:700;color:#1a2744;margin-top:4px}
+    .sig-title{font-size:9px;color:#607d8b;margin-top:2px}
+    .sig-line{border-top:1px solid #cfd8dc;margin-top:22px}
+    .sig-time{font-size:8.5px;color:#90a4ae;margin-top:4px}
+    .sig-divider{width:1px;background:#eef1f8}
+    .seal-cell{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:12px}
+    .seal-icon{width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,#0d2137,#1565c0);display:flex;align-items:center;justify-content:center;font-size:20px;color:#fff}
+    .seal-text{font-size:8.5px;color:#607d8b;text-align:center;font-weight:600;text-transform:uppercase;letter-spacing:.2px}
+    .seal-hash{font-family:'Courier New',monospace;font-size:7.5px;color:#90a4ae;text-align:center;word-break:break-all;max-width:110px;line-height:1.4}
+
+    /* Compliance */
+    .compliance{background:#fafbff;border:1px solid #dde4f0;border-radius:6px;padding:12px 14px;margin-bottom:14px}
+    .compliance-title{font-size:9.5px;font-weight:800;color:#0d2137;text-transform:uppercase;letter-spacing:.8px;margin-bottom:8px}
+    .compliance-grid{display:table;width:100%;border-spacing:8px 8px}
+    .compliance-row{display:table-row}
+    .compliance-cell{display:table-cell;vertical-align:top;width:50%;padding-right:8px}
+    .c-block-title{font-size:8.5px;font-weight:700;color:#37474f;text-transform:uppercase;letter-spacing:.3px;margin-bottom:3px}
+    .c-block-text{font-size:8.5px;color:#607d8b;line-height:1.6}
+    .rbi-cell{background:#e8f0fe;border-left:3px solid #1565c0;border-radius:0 4px 4px 0;padding:8px 10px}
+    .rbi-cell .c-block-text{color:#0d47a1}
+    .fraud-cell{background:#fff8e1;border:1px solid #ffcc02;border-left:3px solid #f9a825;border-radius:0 4px 4px 0;padding:8px 10px}
+    .fraud-cell .c-block-text{color:#5d4037}
+    .support-row{padding:8px 10px;background:#f1f3f4;border-radius:4px}
+    .support-items{display:flex;gap:16px;flex-wrap:wrap}
+    .support-item{font-size:9px;color:#37474f;font-weight:600}
+
+    /* Footer */
+    .doc-footer{background:#0d2137;color:rgba(255,255,255,.75);padding:11px 32px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+    .footer-left{font-size:8px;line-height:1.7;color:rgba(255,255,255,.5)}
+    .footer-left strong{color:rgba(255,255,255,.8)}
+    .footer-center{text-align:center;font-size:8px;color:rgba(255,255,255,.4);line-height:1.6}
+    .footer-right{text-align:right}
+    .barcode-strips{display:flex;gap:1px}
+    .bs{height:20px;background:rgba(255,255,255,.65);border-radius:1px}
+    .barcode-text{font-family:'Courier New',monospace;font-size:7px;color:rgba(255,255,255,.4);letter-spacing:1px;margin-top:2px}
+
+    @page{size:A4;margin:0}
+    @media print{body{background:#fff;padding:0}.page{box-shadow:none}}
+  </style>
+</head>
+<body>
+<div class="page">
+
+  <div class="watermark">RECEIPT</div>
+
+  <div class="page-body">
+
+    <!-- ══ HEADER ══════════════════════════════════════════════════ -->
+    <div class="doc-header">
+      <div class="header-top">
+        <div class="bank-brand">
+          <div class="bank-logo">PP</div>
+          <div>
+            <div class="bank-name" th:text="${receipt.bankName}">PulsePay Bank Limited</div>
+            <div class="bank-tagline" th:text="${receipt.bankTagline}">A Scheduled Commercial Bank</div>
+          </div>
+        </div>
+        <div class="bank-reg">
+          <strong>CIN:</strong> U65110MH2010PLC200001<br/>
+          <strong>RBI Lic:</strong> RBI/2010/001/BANK<br/>
+          <strong>SWIFT:</strong> PLSPINBB · <strong>Est.</strong> 2010
+        </div>
+      </div>
+      <div class="header-bottom">
+        <div>
+          <div class="doc-title">Transaction Receipt</div>
+          <div class="doc-subtitle">Official Advice — Retain for your records</div>
+        </div>
+        <div class="doc-meta">
+          <div class="meta-item">
+            <div class="meta-label">Document No.</div>
+            <div class="meta-ref" th:text="${receipt.transaction.referenceNumber}">TXN-REF</div>
+          </div>
+          <div class="meta-item">
+            <div class="meta-label">Date &amp; Time</div>
+            <div class="meta-value" th:text="${receipt.transaction.initiatedAt}">Date</div>
+          </div>
+          <div class="meta-item">
+            <div class="meta-label">Status</div>
+            <div th:class="${'status-badge ' + receipt.transaction.statusClass}">
+              <div class="status-dot"></div>
+              <span th:text="${receipt.transaction.status}">STATUS</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ SECURE BAND ══════════════════════════════════════════════ -->
+    <div class="secure-band">
+      <div class="secure-text">
+        <div class="secure-dot"></div>
+        256-bit TLS Encrypted · Digitally Signed · Tamper-evident Document
+      </div>
+      <div class="secure-text">
+        <div class="secure-dot"></div>
+        <span th:text="${'Hash: ' + receipt.documentHash}">Hash: SHA256:...</span>
+      </div>
+    </div>
+
+    <!-- ══ AMOUNT BANNER ════════════════════════════════════════════ -->
+    <div class="amount-banner">
+      <div>
+        <div class="amount-label">Transaction Amount</div>
+        <div class="amount-main">
+          <span class="amount-value" th:text="${receipt.transaction.amountFormatted}">₹ 0.00</span>
+        </div>
+      </div>
+      <div class="amount-breakdown">
+        <div class="breakdown-row">
+          <span>Transaction Amount</span>
+          <strong th:text="${receipt.transaction.amountFormatted}">₹ 0.00</strong>
+        </div>
+        <div class="breakdown-row">
+          <span>Transaction Fee</span>
+          <strong style="color:#2e7d32" th:text="${receipt.transaction.feeFormatted}">₹ 0.00</strong>
+        </div>
+        <div class="breakdown-row breakdown-total">
+          <span>Total Debited</span>
+          <strong th:text="${receipt.transaction.totalFormatted}">₹ 0.00</strong>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ CONTENT ══════════════════════════════════════════════════ -->
+    <div class="content">
+
+      <!-- CUSTOMER INFORMATION -->
+      <div class="section">
+        <div class="section-header">
+          <div class="section-icon">👤</div>
+          <div class="section-title">Customer Information</div>
+        </div>
+        <table class="detail-table">
+          <tr>
+            <td>
+              <div class="field-label">Customer ID</div>
+              <div class="field-value field-mono" th:text="${receipt.customer.customerId}">CUST-00001</div>
+            </td>
+            <td>
+              <div class="field-label">Customer Name</div>
+              <div class="field-value" th:text="${receipt.customer.name}">Name</div>
+            </td>
+            <td>
+              <div class="field-label">Mobile Number</div>
+              <div class="field-value" th:text="${receipt.customer.phone}">+91 00000 00000</div>
+            </td>
+            <td>
+              <div class="field-label">Email Address</div>
+              <div class="field-value field-muted" th:text="${receipt.customer.email}">email@example.com</div>
+            </td>
+          </tr>
+        </table>
+      </div>
+
+      <!-- ACCOUNT INFORMATION -->
+      <div class="section">
+        <div class="section-header">
+          <div class="section-icon">🏦</div>
+          <div class="section-title">Account Information</div>
+        </div>
+        <table class="detail-table">
+          <tr>
+            <td>
+              <div class="field-label">Account Number</div>
+              <div class="field-value field-mono" th:text="${receipt.account.accountNumber}">PP-SAV-0000</div>
+            </td>
+            <td>
+              <div class="field-label">Account Type</div>
+              <div class="field-value" th:text="${receipt.account.accountType}">Savings Account</div>
+            </td>
+            <td>
+              <div class="field-label">Branch Code</div>
+              <div class="field-value field-mono" th:text="${receipt.account.branchCode}">BLRU-001</div>
+            </td>
+            <td>
+              <div class="field-label">IFSC Code</div>
+              <div class="field-value field-mono" th:text="${receipt.account.ifscCode}">PLSP0BLRU01</div>
+            </td>
+          </tr>
+        </table>
+      </div>
+
+      <!-- TRANSACTION DETAILS -->
+      <div class="section">
+        <div class="section-header">
+          <div class="section-icon">⇄</div>
+          <div class="section-title">Transaction Details</div>
+        </div>
+        <table class="detail-table">
+          <tr>
+            <td>
+              <div class="field-label">Transaction ID</div>
+              <div class="field-value field-mono" style="font-size:9px" th:text="${receipt.transaction.id}">uuid</div>
+            </td>
+            <td>
+              <div class="field-label">Reference Number</div>
+              <div class="field-value field-mono" style="font-size:12px;color:#1565c0;font-weight:800"
+                   th:text="${receipt.transaction.referenceNumber}">TXN-REF</div>
+            </td>
+            <td>
+              <div class="field-label">Initiated At</div>
+              <div class="field-value" th:text="${receipt.transaction.initiatedAt}">Date</div>
+            </td>
+            <td>
+              <div class="field-label">Transaction Type</div>
+              <div th:class="${'type-badge ' + receipt.transaction.typeClass}"
+                   th:text="${receipt.transaction.typeLabel}">TYPE</div>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <div class="field-label">Source Account</div>
+              <div class="field-value field-mono" th:text="${receipt.transaction.sourceAccountNumber}">PP-SAV-0000</div>
+            </td>
+            <td>
+              <div class="field-label">Beneficiary Account</div>
+              <div class="field-value field-mono" th:text="${receipt.transaction.targetAccountNumber}">PP-SAV-0000</div>
+            </td>
+            <td>
+              <div class="field-label">Amount &amp; Currency</div>
+              <div class="field-value field-large">
+                <span th:text="${receipt.transaction.amountFormatted}">₹ 0.00</span>
+                <span class="field-muted" style="font-size:10px;font-weight:600;margin-left:4px"
+                      th:text="${receipt.transaction.currency}">INR</span>
+              </div>
+            </td>
+            <td>
+              <div class="field-label">Status</div>
+              <div th:class="${'status-badge ' + receipt.transaction.statusClass}"
+                   style="font-size:10px">
+                <div class="status-dot"></div>
+                <span th:text="${receipt.transaction.status}">STATUS</span>
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <div class="field-label">Completed At</div>
+              <div class="field-value" th:text="${receipt.transaction.completedAt}">Pending</div>
+            </td>
+            <td>
+              <div class="field-label">Correlation ID</div>
+              <div class="field-value field-mono" style="font-size:8.5px"
+                   th:text="${receipt.transaction.correlationId}">corr-id</div>
+            </td>
+            <td>
+              <div class="field-label">Exchange Rate</div>
+              <div class="field-value" th:text="${receipt.transaction.exchangeRate}">1.0000</div>
+            </td>
+            <td>
+              <div class="field-label">Fee Charged</div>
+              <div class="field-value field-green" th:text="${receipt.transaction.feeFormatted + ' (Waived)'}">₹ 0.00</div>
+            </td>
+          </tr>
+          <tr>
+            <td colspan="4" style="border-right:none">
+              <div class="field-label">Remarks / Narration</div>
+              <div class="remarks-box" th:text="${receipt.transaction.description}">No remarks provided</div>
+            </td>
+          </tr>
+          <!-- Show failure reason only when status is FAILED or REVERSED -->
+          <tr th:if="${receipt.transaction.status == 'FAILED' or receipt.transaction.status == 'REVERSED'}">
+            <td colspan="4" style="border-right:none">
+              <div class="field-label">Failure / Reversal Reason</div>
+              <div class="failure-box" th:text="${receipt.transaction.failureReason}">N/A</div>
+            </td>
+          </tr>
+        </table>
+      </div>
+
+      <!-- AUDIT INFORMATION -->
+      <div class="section">
+        <div class="section-header">
+          <div class="section-icon">🔍</div>
+          <div class="section-title">Audit &amp; Security Information</div>
+        </div>
+        <table class="detail-table">
+          <tr>
+            <td>
+              <div class="field-label">Initiated By</div>
+              <div class="field-value" th:text="${receipt.audit.createdBy}">Customer</div>
+            </td>
+            <td>
+              <div class="field-label">Channel</div>
+              <div class="channel-badge" th:text="${receipt.transaction.channelLabel}">WEB</div>
+            </td>
+            <td>
+              <div class="field-label">IP Address</div>
+              <div class="field-value field-mono" th:text="${receipt.audit.ipAddress}">0.0.0.0</div>
+            </td>
+            <td>
+              <div class="field-label">Session ID</div>
+              <div class="field-value field-mono" style="font-size:8.5px"
+                   th:text="${receipt.audit.sessionId}">SES-00000000</div>
+            </td>
+          </tr>
+          <tr>
+            <td colspan="2">
+              <div class="field-label">Device Information</div>
+              <div class="field-value field-muted" th:text="${receipt.audit.deviceInfo}">Web Browser</div>
+            </td>
+            <td>
+              <div class="field-label">Authorization Mode</div>
+              <div class="field-value" th:text="${receipt.audit.authMode}">OTP Verified (2FA)</div>
+            </td>
+            <td>
+              <div class="field-label">Generated At</div>
+              <div class="field-value" style="font-size:10px" th:text="${receipt.generatedAt}">Date</div>
+            </td>
+          </tr>
+        </table>
+      </div>
+
+      <!-- VERIFICATION -->
+      <div class="verify-row">
+        <div class="qr-box">
+          <div class="qr-inner">▦</div>
+          <div class="qr-label">SCAN TO VERIFY<br/>
+            <span th:text="${receipt.transaction.referenceNumber}">TXN-REF</span>
+          </div>
+        </div>
+        <div class="sig-box">
+          <div class="sig-cell">
+            <div>
+              <div class="sig-label">Customer Acknowledgement</div>
+              <div class="sig-name" th:text="${receipt.customer.name}">Customer Name</div>
+              <div class="sig-title" th:text="'Account: ' + ${receipt.account.accountNumber}">Account</div>
+            </div>
+            <div class="sig-line"></div>
+            <div class="sig-time" th:text="'Authorized via OTP · ' + ${receipt.transaction.initiatedAt}">Date</div>
+          </div>
+          <div class="sig-divider"></div>
+          <div class="seal-cell">
+            <div class="seal-icon">✦</div>
+            <div class="seal-text">Digitally Signed<br/>by PulsePay Bank</div>
+            <div class="seal-hash" th:text="${receipt.documentHash}">SHA256:...</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- COMPLIANCE -->
+      <div class="compliance">
+        <div class="compliance-title">⚖ Compliance &amp; Regulatory Information</div>
+        <table style="width:100%;border-collapse:collapse">
+          <tr>
+            <td style="width:50%;vertical-align:top;padding-right:8px">
+              <div class="rbi-cell">
+                <div class="c-block-title">🏛 RBI Regulatory Compliance</div>
+                <div class="c-block-text">
+                  This transaction has been processed in compliance with the Reserve Bank of India (RBI)
+                  Payment and Settlement Systems Act, 2007. PulsePay Bank Limited is licensed by RBI
+                  under Registration No. RBI/2010/001/BANK. Subject to PMLA 2002 and IT Act 2000 (Sec. 10A).
+                </div>
+              </div>
+            </td>
+            <td style="width:50%;vertical-align:top;padding-left:8px">
+              <div style="margin-bottom:6px">
+                <div class="c-block-title">📋 Data Privacy (DPDP Act 2023)</div>
+                <div class="c-block-text">Transaction data stored securely for 10 years per RBI guidelines. Data requests: dpo@pulsepay.in</div>
+              </div>
+              <div>
+                <div class="c-block-title">⚖ Dispute Resolution</div>
+                <div class="c-block-text">Raise disputes within 30 days. Unresolved escalations: RBI Banking Ombudsman (cms.rbi.org.in).</div>
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td colspan="2" style="padding-top:8px">
+              <div class="fraud-cell">
+                <div class="c-block-title">⚠ FRAUD PREVENTION WARNING</div>
+                <div class="c-block-text">
+                  <strong>NEVER share OTP, PIN, CVV or passwords with anyone — including PulsePay employees.</strong>
+                  If you did not authorize this transaction, call <strong>1800-120-5050 immediately</strong>
+                  and block your account. Report cyber fraud to cybercrime.gov.in or call <strong>1930</strong>.
+                </div>
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td colspan="2" style="padding-top:8px">
+              <div class="support-row">
+                <div class="c-block-title" style="margin-bottom:5px">📞 Customer Support</div>
+                <div class="support-items">
+                  <span class="support-item">📞 24×7 Helpline: 1800-120-5000 (Free)</span>
+                  <span class="support-item">🚨 Fraud: 1800-120-5050</span>
+                  <span class="support-item">✉ support@pulsepay.in</span>
+                  <span class="support-item">🌐 pulsepay.in/support</span>
+                  <span class="support-item">⚠ cybercrime.gov.in · 1930</span>
+                </div>
+              </div>
+            </td>
+          </tr>
+        </table>
+      </div>
+
+    </div><!-- /content -->
+
+    <!-- ══ FOOTER ══════════════════════════════════════════════════ -->
+    <div class="doc-footer">
+      <div class="footer-left">
+        <strong>PulsePay Bank Limited</strong><br/>
+        PulsePay Tower, 14th Floor, MG Road, Bengaluru — 560001, Karnataka, India<br/>
+        CIN: U65110MH2010PLC200001 · GSTIN: 29AAACT2727Q1Z6 · RBI Lic: RBI/2010/001/BANK
+      </div>
+      <div class="footer-center">
+        This is a system-generated document. No physical signature required.<br/>
+        Generated:&nbsp;<span th:text="${receipt.generatedAt}">Date</span>&nbsp;· Page 1 of 1<br/>
+        Verify at pulsepay.in/verify ·&nbsp;<span th:text="${receipt.transaction.referenceNumber}">Ref</span>
+      </div>
+      <div class="footer-right">
+        <div class="barcode-strips">
+          <div class="bs" style="width:2px"></div><div class="bs" style="width:1px"></div>
+          <div class="bs" style="width:3px"></div><div class="bs" style="width:1px"></div>
+          <div class="bs" style="width:2px"></div><div class="bs" style="width:4px"></div>
+          <div class="bs" style="width:1px"></div><div class="bs" style="width:2px"></div>
+          <div class="bs" style="width:3px"></div><div class="bs" style="width:1px"></div>
+          <div class="bs" style="width:2px"></div><div class="bs" style="width:1px"></div>
+          <div class="bs" style="width:4px"></div><div class="bs" style="width:2px"></div>
+          <div class="bs" style="width:1px"></div><div class="bs" style="width:3px"></div>
+        </div>
+        <div class="barcode-text" th:text="${receipt.transaction.referenceNumber}">TXN-REF</div>
+      </div>
+    </div>
+
+  </div><!-- /page-body -->
+</div><!-- /page -->
+</body>
+</html>

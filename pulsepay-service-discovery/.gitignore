@@ -1,0 +1,95 @@
+# ============================================================
+# .gitignore — pulsepay-service-discovery (Eureka)
+# Production-grade Spring Boot / Maven service
+# ============================================================
+
+# ── Maven build output ──────────────────────────────────────
+target/
+!.mvn/wrapper/maven-wrapper.jar
+
+# ── Compiled classes ────────────────────────────────────────
+*.class
+
+# ── Package artifacts ───────────────────────────────────────
+*.jar
+*.war
+*.ear
+*.nar
+
+# ── IDE — IntelliJ IDEA ─────────────────────────────────────
+.idea/
+*.iml
+*.ipr
+*.iws
+out/
+.factorypath
+
+# ── IDE — Eclipse / STS ─────────────────────────────────────
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings/
+.springBeans
+.sts4-sublicd
+bin/
+
+# ── IDE — VS Code ───────────────────────────────────────────
+.vscode/
+.history/
+
+# ── Logs ────────────────────────────────────────────────────
+*.log
+logs/
+log/
+spring.log
+
+# ── OS artifacts ────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ── Environment & SECRETS ───────────────────────────────────
+.env
+.env.*
+*.env
+application-local.yml
+application-local.properties
+application-secret.yml
+application-secret.properties
+*-local.yml
+*-local.properties
+*-secret.yml
+*-secret.properties
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+*.truststore
+*.pfx
+
+# ── Test reports ────────────────────────────────────────────
+**/surefire-reports/
+**/failsafe-reports/
+
+# ── Code coverage ───────────────────────────────────────────
+jacoco.exec
+*.exec
+**/site/jacoco/
+
+# ── SonarQube ───────────────────────────────────────────────
+.sonar/
+.scannerwork/
+
+# ── Spring Boot DevTools ────────────────────────────────────
+.reloadtrigger
+
+# ── Temp & backup ───────────────────────────────────────────
+*.tmp
+*.bak
+*.orig
+*.rej
+*.swp
+*.swo
+*~

@@ -1,0 +1,128 @@
+import apiClient from './apiClient';
+import { delay } from './mockData';
+import type { NotificationItem } from '../types';
+
+const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === 'true';
+
+// Backend notification shape (delivery-focused: EMAIL/SMS channels)
+interface BackendNotification {
+  notificationId: string;
+  accountId?: string;
+  type?: string;
+  channel?: string;
+  recipient?: string;
+  subject?: string;
+  message?: string;
+  status?: string;
+  retryCount?: number;
+  createdAt?: string;
+}
+
+function mapNotification(r: BackendNotification): NotificationItem {
+  return {
+    id: r.notificationId,
+    type: 'SYSTEM',
+    title: r.subject ?? (r.message ? r.message.substring(0, 60) : 'Notification'),
+    message: r.message ?? '',
+    // Backend tracks delivery status, not read status — treat SENT/DELIVERED as read
+    read: r.status === 'DELIVERED' || r.status === 'SENT',
+    createdAt: r.createdAt ?? new Date().toISOString(),
+    icon: 'system',
+  };
+}
+
+const MOCK_NOTIFICATIONS: NotificationItem[] = [
+  {
+    id: 'notif-001',
+    type: 'TRANSACTION',
+    title: 'Transaction Completed',
+    message: 'Your transfer of $500.00 to ACC-9876 was completed successfully.',
+    read: false,
+    createdAt: new Date(Date.now() - 5 * 60 * 1000).toISOString(),
+    icon: 'transaction',
+  },
+  {
+    id: 'notif-002',
+    type: 'KYC',
+    title: 'KYC Approved',
+    message: 'Your identity verification has been approved. Your account is now fully active.',
+    read: false,
+    createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
+    icon: 'kyc',
+  },
+  {
+    id: 'notif-003',
+    type: 'SECURITY',
+    title: 'New Login Detected',
+    message: 'A new login was detected from Chrome on Windows. If this was not you, please secure your account.',
+    read: true,
+    createdAt: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
+    icon: 'security',
+  },
+  {
+    id: 'notif-004',
+    type: 'TRANSACTION',
+    title: 'Deposit Received',
+    message: 'A deposit of $1,200.00 has been credited to your SAVINGS account.',
+    read: true,
+    createdAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
+    icon: 'transaction',
+  },
+  {
+    id: 'notif-005',
+    type: 'SYSTEM',
+    title: 'Profile Updated',
+    message: 'Your profile information was updated successfully.',
+    read: true,
+    createdAt: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
+    icon: 'system',
+  },
+  {
+    id: 'notif-006',
+    type: 'FRAUD',
+    title: 'Fraud Alert Resolved',
+    message: 'A potential fraud alert on your account has been reviewed and cleared.',
+    read: true,
+    createdAt: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString(),
+    icon: 'fraud',
+  },
+];
+
+let notifications = [...MOCK_NOTIFICATIONS];
+
+export async function getNotifications(accountId?: string): Promise<NotificationItem[]> {
+  if (DEMO_MODE) {
+    await delay(500);
+    return [...notifications];
+  }
+  if (!accountId) return [];
+  const res = await apiClient.get<BackendNotification[]>(`/notifications/${accountId}`);
+  return res.data.map(mapNotification);
+}
+
+export async function getUnreadCount(accountId?: string): Promise<number> {
+  if (DEMO_MODE) {
+    await delay(200);
+    return notifications.filter((n) => !n.read).length;
+  }
+  const items = await getNotifications(accountId);
+  return items.filter((n) => !n.read).length;
+}
+
+export async function markAsRead(id: string): Promise<void> {
+  if (DEMO_MODE) {
+    await delay(300);
+    notifications = notifications.map((n) => n.id === id ? { ...n, read: true } : n);
+    return;
+  }
+  // Notification service has no mark-as-read endpoint — optimistic UI only in real mode
+}
+
+export async function markAllAsRead(): Promise<void> {
+  if (DEMO_MODE) {
+    await delay(400);
+    notifications = notifications.map((n) => ({ ...n, read: true }));
+    return;
+  }
+  // Notification service has no mark-all-read endpoint — optimistic UI only in real mode
+}

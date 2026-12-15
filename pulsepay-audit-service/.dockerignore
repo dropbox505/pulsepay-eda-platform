@@ -1,0 +1,104 @@
+# ============================================================
+# .dockerignore — pulsepay-audit-service
+# Production-grade — multi-stage Maven build
+# ============================================================
+
+# --- Version control ---
+.git
+.gitignore
+.gitattributes
+.gitmodules
+
+# --- IDE & editor ---
+.idea/
+*.iml
+.vscode/
+*.swp
+*.swo
+.project
+.classpath
+.settings/
+*.ipr
+*.iws
+.factorypath
+
+# --- Maven build output (rebuilt inside Docker multi-stage) ---
+target/
+
+# --- Test sources (not needed in production image) ---
+src/test/
+
+# --- Logs ---
+*.log
+logs/
+log/
+
+# --- OS artifacts ---
+.DS_Store
+Thumbs.db
+desktop.ini
+ehthumbs.db
+
+# --- Documentation ---
+*.md
+README*
+CHANGELOG*
+CONTRIBUTING*
+NOTICE*
+LICENSE*
+
+# --- Docker files (prevent recursive context) ---
+Dockerfile
+Dockerfile.*
+docker-compose*.yml
+docker-compose*.yaml
+.dockerignore
+
+# --- Environment & secrets (never bake into image) ---
+.env
+.env.*
+*.env
+*.env.local
+application-local.yml
+application-local.properties
+application-secret.yml
+application-secret.properties
+*-secret.yml
+*-secret.properties
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+*.truststore
+
+# --- CI/CD pipelines ---
+.github/
+.gitlab-ci.yml
+.travis.yml
+.circleci/
+Jenkinsfile
+.drone.yml
+azure-pipelines.yml
+
+# --- Kubernetes / Helm ---
+k8s/
+helm/
+kubernetes/
+manifests/
+
+# --- Temp & backup files ---
+*.tmp
+*.bak
+*.orig
+*.rej
+*.patch
+
+# --- SonarQube / code quality ---
+.sonar/
+sonar-project.properties
+
+# --- Maven wrapper (include if your Dockerfile uses ./mvnw) ---
+# .mvn/
+# mvnw
+# mvnw.cmd

@@ -1,0 +1,397 @@
+{
+  "info": {
+    "_postman_id": "pulsepay-audit-service-collection-001",
+    "name": "PulsePay - Audit Service",
+    "description": "Postman collection for PulsePay Audit Service API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Audit Trail",
+      "item": [
+        {
+          "name": "Get Audit Trail for Account",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{audit_service_url}}/api/v1/audit/{{accountId}}?page=0&size=20",
+              "host": ["{{audit_service_url}}"],
+              "path": ["api", "v1", "audit", "{{accountId}}"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "Get paginated audit trail for a specific account"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Response has pagination fields\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('content');",
+                  "    pm.expect(jsonData.content).to.be.an('array');",
+                  "    pm.expect(jsonData).to.have.property('totalElements');",
+                  "});",
+                  "",
+                  "pm.test(\"Each audit record has required fields\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    if (jsonData.content && jsonData.content.length > 0) {",
+                  "        jsonData.content.forEach(function(record) {",
+                  "            pm.expect(record).to.have.property('auditId');",
+                  "            pm.expect(record).to.have.property('eventType');",
+                  "            pm.expect(record).to.have.property('aggregateId');",
+                  "            pm.expect(record).to.have.property('action');",
+                  "            pm.expect(record).to.have.property('actorId');",
+                  "            pm.expect(record).to.have.property('checksum');",
+                  "        });",
+                  "    }",
+                  "});",
+                  "",
+                  "const data = pm.response.json();",
+                  "if (data.content && data.content.length > 0) {",
+                  "    pm.environment.set(\"auditId\", data.content[0].auditId);",
+                  "    console.log(\"Found \" + data.totalElements + \" audit records\");",
+                  "    data.content.forEach(r => console.log(r.eventType + \" by \" + r.actorType));",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Audit Trail - By Date Range",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{audit_service_url}}/api/v1/audit/range?from={{dateFrom}}&to={{dateTo}}&page=0&size=20",
+              "host": ["{{audit_service_url}}"],
+              "path": ["api", "v1", "audit", "range"],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "{{dateFrom}}"
+                },
+                {
+                  "key": "to",
+                  "value": "{{dateTo}}"
+                },
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "Get audit trail within a specific date range (last 30 days by default)"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "// Set date range to last 30 days",
+                  "const now = new Date();",
+                  "const thirtyDaysAgo = new Date(now - 30 * 24 * 60 * 60 * 1000);",
+                  "pm.environment.set(\"dateFrom\", thirtyDaysAgo.toISOString().split('.')[0]);",
+                  "pm.environment.set(\"dateTo\", now.toISOString().split('.')[0]);"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Audit Trail - Filter by Event Type",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{audit_service_url}}/api/v1/audit/{{accountId}}?eventType=ACCOUNT_OPENED&page=0&size=10",
+              "host": ["{{audit_service_url}}"],
+              "path": ["api", "v1", "audit", "{{accountId}}"],
+              "query": [
+                {
+                  "key": "eventType",
+                  "value": "ACCOUNT_OPENED"
+                },
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "Get audit trail filtered by ACCOUNT_OPENED event type"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Audit Trail - Customer Entity",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{audit_service_url}}/api/v1/audit/{{customerId}}?page=0&size=20",
+              "host": ["{{audit_service_url}}"],
+              "path": ["api", "v1", "audit", "{{customerId}}"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "Get audit trail for a customer entity"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Integrity Verification",
+      "item": [
+        {
+          "name": "Verify Audit Record Integrity",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{audit_service_url}}/api/v1/audit/verify/{{auditId}}",
+              "host": ["{{audit_service_url}}"],
+              "path": ["api", "v1", "audit", "verify", "{{auditId}}"]
+            },
+            "description": "Verify the integrity of an audit record by its checksum"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Response has isValid property\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('isValid');",
+                  "});",
+                  "",
+                  "pm.test(\"Audit record integrity is valid\", function () {",
+                  "    pm.expect(pm.response.json().isValid).to.be.true;",
+                  "});",
+                  "",
+                  "var jsonData = pm.response.json();",
+                  "console.log(\"Checksum verification result: \" + jsonData.isValid + (jsonData.checksum ? \" | Checksum: \" + jsonData.checksum : \"\"));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify Integrity - Non-existent Record",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{audit_service_url}}/api/v1/audit/verify/nonexistent-audit-id-000",
+              "host": ["{{audit_service_url}}"],
+              "path": ["api", "v1", "audit", "verify", "nonexistent-audit-id-000"]
+            },
+            "description": "Should return 404 for non-existent audit record"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 404\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Negative Tests",
+      "item": [
+        {
+          "name": "Access Audit Without Auth",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{audit_service_url}}/api/v1/audit/{{accountId}}",
+              "host": ["{{audit_service_url}}"],
+              "path": ["api", "v1", "audit", "{{accountId}}"]
+            },
+            "description": "Should return 401 when accessed without authorization token"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 401\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Invalid Date Range",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{audit_service_url}}/api/v1/audit/range?from=invalid-date&to=invalid-date",
+              "host": ["{{audit_service_url}}"],
+              "path": ["api", "v1", "audit", "range"],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "invalid-date"
+                },
+                {
+                  "key": "to",
+                  "value": "invalid-date"
+                }
+              ]
+            },
+            "description": "Should return 400 for invalid date format"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "audit_service_url",
+      "value": "http://localhost:8085",
+      "type": "string"
+    }
+  ]
+}

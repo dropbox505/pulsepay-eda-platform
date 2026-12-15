@@ -1,0 +1,69 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://idempotencey-huge-front.sage.cloud.layerbase.dev:5432/pulsepay_kyc_db
+    username: postgres
+    password: 8tVc1vSvQxMETD5Qd9L86QzE
+    hikari:
+      maximum-pool-size: 3
+      minimum-idle: 1
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+        boot:
+          allow_jdbc_metadata_access: false
+  flyway:
+    enabled: false
+    baseline-on-migrate: false
+    clean-disabled: true
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:pkc-56d1g.eastus.azure.confluent.cloud:9092}
+    consumer:
+      group-id: pulsepay-kyc-service-group
+    properties:
+      sasl.mechanism: PLAIN
+      security.protocol: SASL_SSL
+    sasl:
+      username: ${KAFKA_API_KEY:TO6AB2CRKUMRSM72}
+      password: ${KAFKA_API_SECRET:cfltIMdtENGc0yKcSt6TEfS99Y8S4DbfepgqJN6867sgo+5Urb6/Q7UhvRtlx1Xw}
+    producer:
+      max-block-ms: 10000
+      request-timeout-ms: 30000
+      delivery-timeout-ms: 120000
+      retries: 5
+    admin:
+      fail-fast: false
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      password: pulsepay_redis_secret
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://eurekauser:eurekapass@localhost:8761/eureka/
+
+management:
+#  tracing:
+#    sampling:
+#      probability: 1.0
+#  zipkin:
+#    tracing:
+#      endpoint: http://localhost:9411/api/v2/spans
+  endpoints:
+    web:
+      exposure:
+        include: "*"
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    com.pulsepay.kyc: DEBUG
+    org.hibernate.SQL: DEBUG
+    org.hibernate.orm.jdbc.bind: TRACE

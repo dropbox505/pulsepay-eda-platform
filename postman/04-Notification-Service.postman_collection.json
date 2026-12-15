@@ -1,0 +1,301 @@
+{
+  "info": {
+    "_postman_id": "pulsepay-notification-service-collection-001",
+    "name": "PulsePay - Notification Service",
+    "description": "Postman collection for PulsePay Notification Service API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Notification History",
+      "item": [
+        {
+          "name": "Get Notification History by Account",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{notification_service_url}}/api/v1/notifications/{{accountId}}",
+              "host": ["{{notification_service_url}}"],
+              "path": ["api", "v1", "notifications", "{{accountId}}"]
+            },
+            "description": "Get all notifications for a specific account"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Response is an array\", function () {",
+                  "    pm.expect(pm.response.json()).to.be.an('array');",
+                  "});",
+                  "",
+                  "const notifications = pm.response.json();",
+                  "if (notifications.length > 0) {",
+                  "    pm.environment.set(\"notificationId\", notifications[0].notificationId);",
+                  "    console.log(\"Found \" + notifications.length + \" notifications\");",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Notification Status",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{notification_service_url}}/api/v1/notifications/status/{{notificationId}}",
+              "host": ["{{notification_service_url}}"],
+              "path": ["api", "v1", "notifications", "status", "{{notificationId}}"]
+            },
+            "description": "Get the status of a specific notification"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Response has required notification status fields\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('notificationId');",
+                  "    pm.expect(jsonData).to.have.property('status');",
+                  "    pm.expect(jsonData).to.have.property('notificationType');",
+                  "    pm.expect(jsonData).to.have.property('sentAt');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Notifications - EMAIL Type",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{notification_service_url}}/api/v1/notifications/{{accountId}}?type=EMAIL",
+              "host": ["{{notification_service_url}}"],
+              "path": ["api", "v1", "notifications", "{{accountId}}"],
+              "query": [
+                {
+                  "key": "type",
+                  "value": "EMAIL"
+                }
+              ]
+            },
+            "description": "Get email notifications for a specific account"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Notifications - SMS Type",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{notification_service_url}}/api/v1/notifications/{{accountId}}?type=SMS",
+              "host": ["{{notification_service_url}}"],
+              "path": ["api", "v1", "notifications", "{{accountId}}"],
+              "query": [
+                {
+                  "key": "type",
+                  "value": "SMS"
+                }
+              ]
+            },
+            "description": "Get SMS notifications for a specific account"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Retry Failed Notifications",
+      "item": [
+        {
+          "name": "Retry Failed Notification",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{notification_service_url}}/api/v1/notifications/retry/{{notificationId}}",
+              "host": ["{{notification_service_url}}"],
+              "path": ["api", "v1", "notifications", "retry", "{{notificationId}}"]
+            },
+            "description": "Retry a failed notification"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Response message indicates retry or queued\", function () {",
+                  "    var responseText = pm.response.text().toLowerCase();",
+                  "    pm.expect(responseText).to.satisfy(function(text) {",
+                  "        return text.includes('retry') || text.includes('queued');",
+                  "    }, 'Response should contain retry or queued');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Negative Tests",
+      "item": [
+        {
+          "name": "Get History - Account Not Found",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{notification_service_url}}/api/v1/notifications/nonexistent-account-000",
+              "host": ["{{notification_service_url}}"],
+              "path": ["api", "v1", "notifications", "nonexistent-account-000"]
+            },
+            "description": "Should return 200 with empty array or 404 for non-existent account"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200 (empty array) or 404\", function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([200, 404]);",
+                  "});",
+                  "",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test(\"Response is empty array when account not found\", function () {",
+                  "        var jsonData = pm.response.json();",
+                  "        pm.expect(jsonData).to.be.an('array');",
+                  "        pm.expect(jsonData.length).to.equal(0);",
+                  "    });",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Status - Notification Not Found",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{notification_service_url}}/api/v1/notifications/status/invalid-notif-id",
+              "host": ["{{notification_service_url}}"],
+              "path": ["api", "v1", "notifications", "status", "invalid-notif-id"]
+            },
+            "description": "Should return 404 for non-existent notification"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 404\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "notification_service_url",
+      "value": "http://localhost:8084",
+      "type": "string"
+    }
+  ]
+}

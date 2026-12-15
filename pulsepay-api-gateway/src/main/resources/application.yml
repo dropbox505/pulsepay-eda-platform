@@ -1,0 +1,366 @@
+server:
+  port: 8080
+  shutdown: graceful
+  netty:
+    connection-timeout: 10s
+    idle-timeout: 60s
+
+spring:
+  profiles:
+    active: dev
+
+  application:
+    name: pulsepay-api-gateway
+
+  autoconfigure:
+    exclude:
+      - org.springframework.cloud.client.discovery.simple.SimpleDiscoveryClientAutoConfiguration
+
+  cloud:
+    gateway:
+      # ----------------------------------------------------------------
+      # Routes
+      # ----------------------------------------------------------------
+      routes:
+
+        # ---- Account Service ----
+        - id: account-service
+          uri: lb://pulsepay-account-service
+          predicates:
+            - Path=/api/v1/accounts/**
+          filters:
+            - name: CircuitBreaker
+              args:
+                name: account-cb
+                fallbackUri: forward:/fallback/account
+
+        # ---- KYC Service ----
+        - id: kyc-service
+          uri: lb://pulsepay-kyc-service
+          predicates:
+            - Path=/api/v1/kyc/**
+          filters:
+            - name: CircuitBreaker
+              args:
+                name: kyc-cb
+                fallbackUri: forward:/fallback/kyc
+
+        # ---- Fraud Service ----
+        - id: fraud-service
+          uri: lb://pulsepay-fraud-service
+          predicates:
+            - Path=/api/v1/fraud/**
+          filters:
+            - name: CircuitBreaker
+              args:
+                name: fraud-cb
+                fallbackUri: forward:/fallback/fraud
+
+        # ---- Notification Service ----
+        - id: notification-service
+          uri: lb://pulsepay-notification-service
+          predicates:
+            - Path=/api/v1/notifications/**
+          filters:
+            - name: CircuitBreaker
+              args:
+                name: notification-cb
+                fallbackUri: forward:/fallback/notification
+
+        # ---- Audit Service ----
+        - id: audit-service
+          uri: lb://pulsepay-audit-service
+          predicates:
+            - Path=/api/v1/audit/**
+          filters:
+            - name: CircuitBreaker
+              args:
+                name: audit-cb
+                fallbackUri: forward:/fallback/audit
+
+        # ---- Analytics Service ----
+        - id: analytics-service
+          uri: lb://pulsepay-analytics-service
+          predicates:
+            - Path=/api/v1/analytics/**
+          filters:
+            - name: CircuitBreaker
+              args:
+                name: analytics-cb
+                fallbackUri: forward:/fallback/analytics
+
+        # ---- User Service ----
+        - id: user-service
+          uri: lb://pulsepay-user-service
+          predicates:
+            - Path=/api/v1/user/**
+          filters:
+            - name: CircuitBreaker
+              args:
+                name: user-cb
+                fallbackUri: forward:/fallback/user
+
+        - id: user-service-welcome
+          uri: lb://pulsepay-user-service
+          predicates:
+            - Path=/api/v1/user/welcome
+
+        # ---- Transaction Service ----
+        - id: transaction-service
+          uri: lb://pulsepay-transaction-service
+          predicates:
+            - Path=/api/v1/transactions/**
+          filters:
+            - name: CircuitBreaker
+              args:
+                name: transaction-cb
+                fallbackUri: forward:/fallback/transaction
+
+        # ---- API Docs routes (dedicated, no circuit breaker needed) ----
+        - id: account-service-docs
+          uri: lb://pulsepay-account-service
+          predicates:
+            - Path=/v3/api-docs/account
+
+        - id: kyc-service-docs
+          uri: lb://pulsepay-kyc-service
+          predicates:
+            - Path=/v3/api-docs/kyc
+
+        - id: fraud-service-docs
+          uri: lb://pulsepay-fraud-service
+          predicates:
+            - Path=/v3/api-docs/fraud
+
+        - id: notification-service-docs
+          uri: lb://pulsepay-notification-service
+          predicates:
+            - Path=/v3/api-docs/notification
+
+        - id: audit-service-docs
+          uri: lb://pulsepay-audit-service
+          predicates:
+            - Path=/v3/api-docs/audit
+
+        - id: analytics-service-docs
+          uri: lb://pulsepay-analytics-service
+          predicates:
+            - Path=/v3/api-docs/analytics
+
+        - id: transaction-service-docs
+          uri: lb://pulsepay-transaction-service
+          predicates:
+            - Path=/v3/api-docs/transaction
+
+        - id: user-service-docs
+          uri: lb://pulsepay-user-service
+          predicates:
+            - Path=/v3/api-docs/user
+
+      # Gateway-level CORS (fine-tune per environment)
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowedOriginPatterns:
+              - "https://*.banking.com"
+              - "http://localhost:*"
+            allowedMethods:
+              - GET
+              - POST
+              - PUT
+              - DELETE
+              - PATCH
+              - OPTIONS
+            allowedHeaders: "*"
+            exposedHeaders:
+              - X-Correlation-Id
+              - X-RateLimit-Limit
+              - X-RateLimit-Remaining
+              - X-RateLimit-Reset
+            allowCredentials: true
+            maxAge: 3600
+
+      # Discovery-based routing (complement to explicit routes)
+      discovery:
+        locator:
+          enabled: false
+          lower-case-service-id: true
+
+  # Redis for rate limiting
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 2s
+      lettuce:
+        pool:
+          max-active: 16
+          max-idle: 8
+          min-idle: 2
+          max-wait: 1s
+
+# ----------------------------------------------------------------
+# Resilience4j Circuit Breakers (per service)
+# ----------------------------------------------------------------
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        slow-call-rate-threshold: 80
+        slow-call-duration-threshold: 3s
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+    instances:
+      account-cb:
+        base-config: default
+      kyc-cb:
+        base-config: default
+      fraud-cb:
+        base-config: default
+        # Fraud is critical – lower thresholds
+        failure-rate-threshold: 30
+        wait-duration-in-open-state: 20s
+      notification-cb:
+        base-config: default
+      audit-cb:
+        base-config: default
+      analytics-cb:
+        base-config: default
+        # Analytics is non-critical – higher tolerance
+        failure-rate-threshold: 70
+      user-cb:
+        base-config: default
+      transaction-cb:
+        base-config: default
+        # Transactions are critical – low threshold
+        failure-rate-threshold: 30
+        wait-duration-in-open-state: 15s
+  timelimiter:
+    configs:
+      default:
+        timeout-duration: 5s
+    instances:
+      account-cb:
+        timeout-duration: 5s
+      kyc-cb:
+        timeout-duration: 10s
+      fraud-cb:
+        timeout-duration: 3s
+      notification-cb:
+        timeout-duration: 5s
+      audit-cb:
+        timeout-duration: 5s
+      analytics-cb:
+        timeout-duration: 15s
+      transaction-cb:
+        timeout-duration: 5s
+  retry:
+    configs:
+      default:
+        max-attempts: 3
+        wait-duration: 500ms
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
+        retry-exceptions:
+          - java.io.IOException
+          - java.util.concurrent.TimeoutException
+          - org.springframework.cloud.gateway.support.NotFoundException
+        ignore-exceptions:
+          - com.pulsepay.gateway.exception.AuthenticationException
+    instances:
+      account-service:
+        base-config: default
+      kyc-service:
+        base-config: default
+      fraud-service:
+        base-config: default
+        max-attempts: 2
+      notification-service:
+        base-config: default
+      audit-service:
+        base-config: default
+      analytics-service:
+        base-config: default
+
+# ----------------------------------------------------------------
+# SpringDoc — Swagger UI only (spec served by DocumentationController)
+# ----------------------------------------------------------------
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
+    url: /v3/api-docs
+    config-url: /v3/api-docs/swagger-config
+    disable-swagger-default-url: true
+
+# ----------------------------------------------------------------
+# Eureka
+# ----------------------------------------------------------------
+eureka:
+  client:
+    service-url:
+      defaultZone: http://eurekauser:eurekapass@localhost:8761/eureka/
+    fetch-registry: true
+    register-with-eureka: true
+  instance:
+    prefer-ip-address: true
+    metadata-map:
+      version: 1.0.0
+
+# ----------------------------------------------------------------
+# Actuator
+# ----------------------------------------------------------------
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,gateway,circuitbreakers,ratelimiters
+  endpoint:
+    health:
+      show-details: always
+      probes:
+        enabled: true
+    gateway:
+      enabled: true
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+    circuitbreakers:
+      enabled: true
+#  tracing:
+#    sampling:
+#      probability: 1.0
+#  zipkin:
+#    tracing:
+#      endpoint: http://localhost:9411/api/v2/spans
+
+# ----------------------------------------------------------------
+# JWT (overridden by shared config from Config Server)
+# ----------------------------------------------------------------
+jwt:
+  secret: ${JWT_SECRET:dGVzdC1kZXYtand0LXNlY3JldC1rZXktZm9yLWxvY2FsLWRldmVsb3BtZW50LW9ubHk=}
+  expiration: 86400000
+  issuer: pulsepay-eda-platform
+
+# ----------------------------------------------------------------
+# Logging
+# ----------------------------------------------------------------
+logging:
+  level:
+    com.pulsepay: INFO
+    org.springframework.cloud.gateway: INFO
+    org.springframework.security: WARN
+    io.github.resilience4j: INFO
+    reactor.netty: WARN
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] [%X{traceId}/%X{spanId}] %-5level %logger{36} - %msg%n"

@@ -1,0 +1,533 @@
+{
+  "info": {
+    "_postman_id": "pulsepay-analytics-service-collection-001",
+    "name": "PulsePay - Analytics Service",
+    "description": "Analytics Service API endpoints for the PulsePay banking platform. Covers dashboard summaries, daily analytics, date range analytics, and customer journey tracking.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Dashboard & Summary",
+      "item": [
+        {
+          "name": "Get Dashboard Summary",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{analytics_service_url}}/api/v1/analytics/dashboard",
+              "host": ["{{analytics_service_url}}"],
+              "path": ["api", "v1", "analytics", "dashboard"]
+            },
+            "description": "Retrieve the overall dashboard summary including account metrics, KYC approval rate, fraud rate, and 7-day trend."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Response has account metrics\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data).to.have.property('totalAccountsOpened');",
+                  "    pm.expect(data).to.have.property('totalAccountsApproved');",
+                  "    pm.expect(data).to.have.property('totalAccountsRejected');",
+                  "});",
+                  "",
+                  "pm.test(\"Response has kycApprovalRate between 0 and 100\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data).to.have.property('kycApprovalRate');",
+                  "    pm.expect(data.kycApprovalRate).to.be.at.least(0);",
+                  "    pm.expect(data.kycApprovalRate).to.be.at.most(100);",
+                  "});",
+                  "",
+                  "pm.test(\"Response has fraudRate between 0 and 100\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data).to.have.property('fraudRate');",
+                  "    pm.expect(data.fraudRate).to.be.at.least(0);",
+                  "    pm.expect(data.fraudRate).to.be.at.most(100);",
+                  "});",
+                  "",
+                  "pm.test(\"Response has last7DaysTrend array\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data).to.have.property('last7DaysTrend');",
+                  "    pm.expect(data.last7DaysTrend).to.be.an('array');",
+                  "});",
+                  "",
+                  "const data = pm.response.json();",
+                  "console.log(\"=== PulsePay Dashboard ===\");",
+                  "console.log(\"Total Accounts: \" + data.totalAccountsOpened);",
+                  "console.log(\"Approval Rate: \" + data.kycApprovalRate + \"%\");",
+                  "console.log(\"Fraud Rate: \" + data.fraudRate + \"%\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Daily Analytics - Today",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{analytics_service_url}}/api/v1/analytics/daily/{{today}}",
+              "host": ["{{analytics_service_url}}"],
+              "path": ["api", "v1", "analytics", "daily", "{{today}}"]
+            },
+            "description": "Retrieve analytics for today's date. The pre-request script sets the 'today' variable automatically."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set(\"today\", new Date().toISOString().split('T')[0]);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Response has date field\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data).to.have.property('date');",
+                  "});",
+                  "",
+                  "pm.test(\"Response has totalAccountsOpened\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data).to.have.property('totalAccountsOpened');",
+                  "});",
+                  "",
+                  "pm.test(\"Response has totalDepositAmount\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data).to.have.property('totalDepositAmount');",
+                  "});",
+                  "",
+                  "const data = pm.response.json();",
+                  "console.log(\"=== Today's Analytics ===  Date: \" + data.date);",
+                  "console.log(\"Accounts Opened: \" + data.totalAccountsOpened);",
+                  "console.log(\"Total Deposits: \" + data.totalDepositAmount);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Daily Analytics - Specific Date",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{analytics_service_url}}/api/v1/analytics/daily/2026-12-01",
+              "host": ["{{analytics_service_url}}"],
+              "path": ["api", "v1", "analytics", "daily", "2026-12-01"]
+            },
+            "description": "Retrieve analytics for a specific historical date (2026-12-01)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200 or 404\", function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([200, 404]);",
+                  "});",
+                  "",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test(\"Response has date field when data exists\", function () {",
+                  "        const data = pm.response.json();",
+                  "        pm.expect(data).to.have.property('date');",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Analytics Range - Last 7 Days",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{analytics_service_url}}/api/v1/analytics/range?from={{weekStart}}&to={{weekEnd}}",
+              "host": ["{{analytics_service_url}}"],
+              "path": ["api", "v1", "analytics", "range"],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "{{weekStart}}"
+                },
+                {
+                  "key": "to",
+                  "value": "{{weekEnd}}"
+                }
+              ]
+            },
+            "description": "Retrieve analytics for the last 7 days. The pre-request script calculates and sets weekStart and weekEnd variables."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const now = new Date();",
+                  "const sevenDaysAgo = new Date(now - 7 * 24 * 60 * 60 * 1000);",
+                  "pm.environment.set(\"weekStart\", sevenDaysAgo.toISOString().split('T')[0]);",
+                  "pm.environment.set(\"weekEnd\", now.toISOString().split('T')[0]);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Response is an array\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data).to.be.an('array');",
+                  "});",
+                  "",
+                  "pm.test(\"Each item has date and totalAccountsOpened\", function () {",
+                  "    const data = pm.response.json();",
+                  "    if (data.length > 0) {",
+                  "        data.forEach(function(item) {",
+                  "            pm.expect(item).to.have.property('date');",
+                  "            pm.expect(item).to.have.property('totalAccountsOpened');",
+                  "        });",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Analytics Range - Last 30 Days",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{analytics_service_url}}/api/v1/analytics/range?from={{monthStart}}&to={{monthEnd}}",
+              "host": ["{{analytics_service_url}}"],
+              "path": ["api", "v1", "analytics", "range"],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "{{monthStart}}"
+                },
+                {
+                  "key": "to",
+                  "value": "{{monthEnd}}"
+                }
+              ]
+            },
+            "description": "Retrieve analytics for the last 30 days. The pre-request script calculates and sets monthStart and monthEnd variables."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const now = new Date();",
+                  "const thirtyDaysAgo = new Date(now - 30 * 24 * 60 * 60 * 1000);",
+                  "pm.environment.set(\"monthStart\", thirtyDaysAgo.toISOString().split('T')[0]);",
+                  "pm.environment.set(\"monthEnd\", now.toISOString().split('T')[0]);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Response is an array\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Dashboard summary and date-range analytics endpoints."
+    },
+    {
+      "name": "Customer Journey",
+      "item": [
+        {
+          "name": "Get Customer Journey",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{analytics_service_url}}/api/v1/analytics/journey/{{accountId}}",
+              "host": ["{{analytics_service_url}}"],
+              "path": ["api", "v1", "analytics", "journey", "{{accountId}}"]
+            },
+            "description": "Retrieve the full customer journey for a given accountId, including all pipeline stage timestamps."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Response has journeyId\", function () {",
+                  "    const journey = pm.response.json();",
+                  "    pm.expect(journey).to.have.property('journeyId');",
+                  "});",
+                  "",
+                  "pm.test(\"Response has accountId\", function () {",
+                  "    const journey = pm.response.json();",
+                  "    pm.expect(journey).to.have.property('accountId');",
+                  "});",
+                  "",
+                  "pm.test(\"Response has finalStatus\", function () {",
+                  "    const journey = pm.response.json();",
+                  "    pm.expect(journey).to.have.property('finalStatus');",
+                  "});",
+                  "",
+                  "pm.test(\"Response has journey timestamps\", function () {",
+                  "    const journey = pm.response.json();",
+                  "    pm.expect(journey).to.have.property('journeyStarted');",
+                  "    pm.expect(journey).to.have.property('accountCreated');",
+                  "    pm.expect(journey).to.have.property('kycInitiated');",
+                  "    pm.expect(journey).to.have.property('kycCompleted');",
+                  "    pm.expect(journey).to.have.property('fraudChecked');",
+                  "});",
+                  "",
+                  "pm.test(\"If completed, totalDurationMs > 0\", function () {",
+                  "    const journey = pm.response.json();",
+                  "    if (journey.finalStatus === 'COMPLETED') {",
+                  "        pm.expect(journey.totalDurationMs).to.be.above(0);",
+                  "    }",
+                  "});",
+                  "",
+                  "const journey = pm.response.json();",
+                  "console.log(\"=== Customer Journey ===\");",
+                  "console.log(\"Status: \" + journey.finalStatus);",
+                  "if (journey.totalDurationMs) {",
+                  "    console.log(\"Total time: \" + (journey.totalDurationMs / 1000).toFixed(1) + \"s\");",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Customer Journey - In Progress",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{analytics_service_url}}/api/v1/analytics/journey/{{accountId}}",
+              "host": ["{{analytics_service_url}}"],
+              "path": ["api", "v1", "analytics", "journey", "{{accountId}}"]
+            },
+            "description": "Journey may be IN_PROGRESS if KYC/Fraud pending. Re-run to observe status transitions."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"finalStatus is a valid journey state\", function () {",
+                  "    const journey = pm.response.json();",
+                  "    pm.expect(journey.finalStatus).to.be.oneOf(['IN_PROGRESS', 'COMPLETED', 'FAILED']);",
+                  "});",
+                  "",
+                  "const journey = pm.response.json();",
+                  "console.log(\"Journey Status: \" + journey.finalStatus);"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Customer journey tracking endpoints that show the full pipeline progression for an account."
+    },
+    {
+      "name": "Negative Tests",
+      "item": [
+        {
+          "name": "Get Dashboard - Unauthorized (Customer Token)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{analytics_service_url}}/api/v1/analytics/dashboard",
+              "host": ["{{analytics_service_url}}"],
+              "path": ["api", "v1", "analytics", "dashboard"]
+            },
+            "description": "Attempt to access the admin dashboard with a non-admin (customer) token. Expects 403 Forbidden."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 403 Forbidden\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Invalid Date Format",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{analytics_service_url}}/api/v1/analytics/daily/not-a-date",
+              "host": ["{{analytics_service_url}}"],
+              "path": ["api", "v1", "analytics", "daily", "not-a-date"]
+            },
+            "description": "Submit an invalid date format in the path parameter. Expects 400 Bad Request."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 400 Bad Request\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Journey - Account Not Found",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{analytics_service_url}}/api/v1/analytics/journey/nonexistent-account-xyz",
+              "host": ["{{analytics_service_url}}"],
+              "path": ["api", "v1", "analytics", "journey", "nonexistent-account-xyz"]
+            },
+            "description": "Attempt to retrieve journey for a non-existent account. Expects 404 Not Found."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 404 Not Found\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Negative test cases: unauthorized access, bad input, and non-existent resources."
+    }
+  ],
+  "variable": [
+    {
+      "key": "analytics_service_url",
+      "value": "http://localhost:8086"
+    }
+  ]
+}
