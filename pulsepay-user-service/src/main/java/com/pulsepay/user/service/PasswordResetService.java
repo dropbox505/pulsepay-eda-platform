@@ -1,9 +1,10 @@
 package com.pulsepay.user.service;
 
-import com.pulsepay.user.domain.entity.PasswordResetToken;
-import com.pulsepay.user.domain.entity.User;
-import com.pulsepay.user.domain.repository.PasswordResetTokenRepository;
+import com.pulsepay.user.entity.PasswordResetToken;
+import com.pulsepay.user.entity.User;
 import com.pulsepay.user.exception.InvalidTokenException;
+import com.pulsepay.user.repository.PasswordResetTokenRepository;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;

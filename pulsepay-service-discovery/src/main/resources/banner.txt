@@ -1,0 +1,7 @@
+${AnsiColor.BRIGHT_CYAN}
+  PULSEPAY  /  BANKING PLATFORM
+  ====================================
+${AnsiColor.BRIGHT_WHITE}
+  SERVICE DISCOVERY
+  Version 1.0.0
+${AnsiColor.DEFAULT}

@@ -1,7 +1,8 @@
 package com.pulsepay.user.dto.response;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.pulsepay.user.domain.entity.User;
+import com.pulsepay.user.entity.User;
+
 import lombok.Builder;
 
 import java.time.Instant;

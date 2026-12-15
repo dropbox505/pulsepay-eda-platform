@@ -1,16 +1,17 @@
 package com.pulsepay.user.service;
 
-import com.pulsepay.user.domain.entity.User;
-import com.pulsepay.user.domain.enums.UserStatus;
-import com.pulsepay.user.domain.repository.UserRepository;
 import com.pulsepay.user.dto.request.ChangePasswordRequest;
 import com.pulsepay.user.dto.request.RegisterRequest;
 import com.pulsepay.user.dto.request.UpdateProfileRequest;
 import com.pulsepay.user.dto.response.UserProfileResponse;
+import com.pulsepay.user.entity.User;
+import com.pulsepay.user.enums.UserStatus;
 import com.pulsepay.user.event.UserRegisteredEvent;
 import com.pulsepay.user.exception.InvalidCredentialsException;
 import com.pulsepay.user.exception.UserAlreadyExistsException;
 import com.pulsepay.user.exception.UserNotFoundException;
+import com.pulsepay.user.repository.UserRepository;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;

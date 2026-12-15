@@ -1,7 +1,8 @@
 package com.pulsepay.user.service;
 
-import com.pulsepay.user.domain.entity.User;
-import com.pulsepay.user.domain.enums.UserStatus;
+import com.pulsepay.user.entity.User;
+import com.pulsepay.user.enums.UserStatus;
+
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;

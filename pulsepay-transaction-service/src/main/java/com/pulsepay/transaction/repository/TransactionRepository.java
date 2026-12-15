@@ -1,7 +1,8 @@
 package com.pulsepay.transaction.repository;
 
-import com.pulsepay.transaction.domain.entity.Transaction;
-import com.pulsepay.transaction.domain.enums.TransactionStatus;
+import com.pulsepay.transaction.entity.Transaction;
+import com.pulsepay.transaction.enums.TransactionStatus;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;

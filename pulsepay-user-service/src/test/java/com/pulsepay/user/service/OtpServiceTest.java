@@ -2,10 +2,11 @@ package com.pulsepay.user.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.pulsepay.user.domain.enums.OtpStatus;
-import com.pulsepay.user.domain.model.OtpSession;
+import com.pulsepay.user.enums.OtpStatus;
 import com.pulsepay.user.exception.OtpException;
 import com.pulsepay.user.exception.RateLimitException;
+import com.pulsepay.user.model.OtpSession;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

@@ -1,9 +1,10 @@
 package com.pulsepay.user.service;
 
-import com.pulsepay.user.domain.entity.PasswordResetToken;
-import com.pulsepay.user.domain.entity.User;
-import com.pulsepay.user.domain.repository.PasswordResetTokenRepository;
+import com.pulsepay.user.entity.PasswordResetToken;
+import com.pulsepay.user.entity.User;
 import com.pulsepay.user.exception.InvalidTokenException;
+import com.pulsepay.user.repository.PasswordResetTokenRepository;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

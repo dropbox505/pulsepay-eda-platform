@@ -1,12 +1,12 @@
 package com.pulsepay.user.service;
 
-import com.pulsepay.user.domain.entity.PasswordResetToken;
-import com.pulsepay.user.domain.entity.RefreshToken;
-import com.pulsepay.user.domain.entity.User;
-import com.pulsepay.user.domain.enums.UserStatus;
 import com.pulsepay.user.dto.request.*;
 import com.pulsepay.user.dto.response.AuthResponse;
 import com.pulsepay.user.dto.response.OtpSentResponse;
+import com.pulsepay.user.entity.PasswordResetToken;
+import com.pulsepay.user.entity.RefreshToken;
+import com.pulsepay.user.entity.User;
+import com.pulsepay.user.enums.UserStatus;
 import com.pulsepay.user.exception.InvalidCredentialsException;
 import com.pulsepay.user.exception.InvalidTokenException;
 import com.pulsepay.user.exception.UserNotFoundException;

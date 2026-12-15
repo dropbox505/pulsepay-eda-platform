@@ -1,10 +1,10 @@
 package com.pulsepay.transaction.event;
 
-import com.pulsepay.transaction.domain.enums.TransactionType;
-
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
+
+import com.pulsepay.transaction.enums.TransactionType;
 
 /**
  * Kafka event record published when a completed transaction is reversed and balances are reinstated.

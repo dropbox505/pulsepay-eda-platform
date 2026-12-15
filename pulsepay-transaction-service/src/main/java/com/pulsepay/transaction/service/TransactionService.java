@@ -1,10 +1,11 @@
 package com.pulsepay.transaction.service;
 
-import com.pulsepay.transaction.dto.request.BulkTransferRequest;
-import com.pulsepay.transaction.dto.request.TransactionRequest;
-import com.pulsepay.transaction.dto.response.TransactionResponse;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+
+import com.pulsepay.transaction.dto.BulkTransferRequest;
+import com.pulsepay.transaction.dto.TransactionRequest;
+import com.pulsepay.transaction.dto.TransactionResponse;
 
 import java.util.List;
 import java.util.UUID;

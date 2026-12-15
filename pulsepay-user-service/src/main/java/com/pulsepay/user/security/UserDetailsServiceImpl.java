@@ -1,8 +1,9 @@
 package com.pulsepay.user.security;
 
-import com.pulsepay.user.domain.entity.User;
-import com.pulsepay.user.domain.enums.UserStatus;
-import com.pulsepay.user.domain.repository.UserRepository;
+import com.pulsepay.user.entity.User;
+import com.pulsepay.user.enums.UserStatus;
+import com.pulsepay.user.repository.UserRepository;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;

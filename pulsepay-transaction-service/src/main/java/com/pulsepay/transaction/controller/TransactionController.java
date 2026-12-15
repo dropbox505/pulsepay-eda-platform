@@ -1,9 +1,9 @@
 package com.pulsepay.transaction.controller;
 
-import com.pulsepay.transaction.dto.request.BulkTransferRequest;
-import com.pulsepay.transaction.dto.request.TransactionRequest;
-import com.pulsepay.transaction.dto.response.ApiResponse;
-import com.pulsepay.transaction.dto.response.TransactionResponse;
+import com.pulsepay.transaction.dto.ApiResponse;
+import com.pulsepay.transaction.dto.BulkTransferRequest;
+import com.pulsepay.transaction.dto.TransactionRequest;
+import com.pulsepay.transaction.dto.TransactionResponse;
 import com.pulsepay.transaction.service.TransactionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;

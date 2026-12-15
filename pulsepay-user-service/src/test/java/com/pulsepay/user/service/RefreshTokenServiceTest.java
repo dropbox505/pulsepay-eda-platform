@@ -1,9 +1,10 @@
 package com.pulsepay.user.service;
 
-import com.pulsepay.user.domain.entity.RefreshToken;
-import com.pulsepay.user.domain.entity.User;
-import com.pulsepay.user.domain.repository.RefreshTokenRepository;
+import com.pulsepay.user.entity.RefreshToken;
+import com.pulsepay.user.entity.User;
 import com.pulsepay.user.exception.InvalidTokenException;
+import com.pulsepay.user.repository.RefreshTokenRepository;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

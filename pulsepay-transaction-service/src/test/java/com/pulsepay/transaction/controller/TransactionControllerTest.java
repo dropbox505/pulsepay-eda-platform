@@ -1,10 +1,10 @@
 package com.pulsepay.transaction.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.pulsepay.transaction.domain.enums.TransactionStatus;
-import com.pulsepay.transaction.domain.enums.TransactionType;
-import com.pulsepay.transaction.dto.request.TransactionRequest;
-import com.pulsepay.transaction.dto.response.TransactionResponse;
+import com.pulsepay.transaction.dto.TransactionRequest;
+import com.pulsepay.transaction.dto.TransactionResponse;
+import com.pulsepay.transaction.enums.TransactionStatus;
+import com.pulsepay.transaction.enums.TransactionType;
 import com.pulsepay.transaction.exception.TransactionNotFoundException;
 import com.pulsepay.transaction.service.TransactionService;
 import org.junit.jupiter.api.BeforeEach;

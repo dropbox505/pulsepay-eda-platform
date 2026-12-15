@@ -1,8 +1,9 @@
 package com.pulsepay.transaction.mapper;
 
-import com.pulsepay.transaction.domain.entity.Transaction;
-import com.pulsepay.transaction.domain.enums.TransactionStatus;
-import com.pulsepay.transaction.dto.response.TransactionResponse;
+import com.pulsepay.transaction.dto.TransactionResponse;
+import com.pulsepay.transaction.entity.Transaction;
+import com.pulsepay.transaction.enums.TransactionStatus;
+
 import org.mapstruct.AfterMapping;
 import org.mapstruct.Mapper;
 import org.mapstruct.MappingTarget;

@@ -2,8 +2,8 @@ package com.pulsepay.transaction.kafka.consumer;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.pulsepay.transaction.domain.entity.Transaction;
-import com.pulsepay.transaction.domain.enums.TransactionStatus;
+import com.pulsepay.transaction.entity.Transaction;
+import com.pulsepay.transaction.enums.TransactionStatus;
 import com.pulsepay.transaction.event.TransactionFailedEvent;
 import com.pulsepay.transaction.kafka.producer.TransactionEventPublisher;
 import com.pulsepay.transaction.repository.TransactionRepository;

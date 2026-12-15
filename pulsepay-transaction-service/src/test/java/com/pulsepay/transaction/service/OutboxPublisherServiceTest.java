@@ -1,6 +1,6 @@
 package com.pulsepay.transaction.service;
 
-import com.pulsepay.transaction.domain.entity.OutboxEvent;
+import com.pulsepay.transaction.entity.OutboxEvent;
 import com.pulsepay.transaction.kafka.producer.TransactionEventPublisher;
 import com.pulsepay.transaction.repository.OutboxEventRepository;
 import org.junit.jupiter.api.Test;

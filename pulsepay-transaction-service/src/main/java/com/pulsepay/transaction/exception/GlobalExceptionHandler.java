@@ -1,6 +1,6 @@
 package com.pulsepay.transaction.exception;
 
-import com.pulsepay.transaction.dto.response.ApiResponse;
+import com.pulsepay.transaction.dto.ApiResponse;
 import com.pulsepay.transaction.pdf.PdfReceiptService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;

@@ -1,6 +1,5 @@
 package com.pulsepay.user.service;
 
-import com.pulsepay.user.domain.entity.User;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
@@ -11,6 +10,8 @@ import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+
+import com.pulsepay.user.entity.User;
 
 import javax.crypto.SecretKey;
 import java.util.Date;
