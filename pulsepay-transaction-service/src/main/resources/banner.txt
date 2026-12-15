@@ -1,7 +1,10 @@
-${AnsiColor.BRIGHT_CYAN}
-  PULSEPAY  /  BANKING PLATFORM
-  ====================================
-${AnsiColor.BRIGHT_WHITE}
-  TRANSACTION SERVICE
-  Version 1.0.0
-${AnsiColor.DEFAULT}
+  _____       _                                _______          _____                 _          
+ |  __ \     | |                              |__   __|        / ____|               (_)         
+ | |__) |   _| |___  ___ _ __   __ _ _   _ ______| |_  _______| (___   ___ _ ____   ___  ___ ___ 
+ |  ___/ | | | / __|/ _ \ '_ \ / _` | | | |______| \ \/ /______\___ \ / _ \ '__\ \ / / |/ __/ _ \
+ | |   | |_| | \__ \  __/ |_) | (_| | |_| |      | |>  <       ____) |  __/ |   \ V /| | (_|  __/
+ |_|    \__,_|_|___/\___| .__/ \__,_|\__, |      |_/_/\_\     |_____/ \___|_|    \_/ |_|\___\___|
+                        | |           __/ |                                                      
+                        |_|          |___/                                                       
+${application.title} ${application.version}
+Powered by Spring Boot ${spring-boot.version}

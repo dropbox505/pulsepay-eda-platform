@@ -16,9 +16,9 @@ public final class KafkaTopics {
     public static final String ACCOUNT_KYC_COMPLETED = "pulsepay.account.kyc.completed";
     public static final String ACCOUNT_FRAUD_CHECKED = "pulsepay.account.fraud.checked";
     public static final String ACCOUNT_COMPENSATION = "pulsepay.account.compensation";
-    public static final String KYC_INITIATION = "banking.kyc.initiation";
-    public static final String FRAUD_CHECK = "banking.fraud.check";
-    public static final String NOTIFICATIONS_ACCOUNT = "banking.notifications.account";
+    public static final String KYC_INITIATION = "pulsepay.kyc.initiation";
+    public static final String FRAUD_CHECK = "pulsepay.fraud.check";
+    public static final String NOTIFICATIONS_ACCOUNT = "pulsepay.notifications.account";
     public static final String ACCOUNT_DLT = "pulsepay.account.opened.DLT";
 
     // Customer lifecycle topics

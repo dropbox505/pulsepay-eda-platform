@@ -32,6 +32,8 @@ public final class KafkaTopics {
 
     /** Published by account-service. Partitions: 3 */
     public static final String ACCOUNT_BALANCE_UPDATED = "pulsepay.account.balance.updated";
+    
+    public static final String ACCOUNT_COMPENSATION ="pulsepay.account.compensation";
 
     // =========================================================================
     //  CUSTOMER DOMAIN (4 topics)
@@ -112,6 +114,8 @@ public final class KafkaTopics {
 
     /** Published by notification-service. Partitions: 3 */
     public static final String NOTIFICATION_FAILED = "pulsepay.notification.failed";
+    
+    public static final String NOTIFICATION_ACCOUNT = "pulsepay.notifications.account";
 
     // =========================================================================
     //  SECURITY / AUTH DOMAIN (3 topics)

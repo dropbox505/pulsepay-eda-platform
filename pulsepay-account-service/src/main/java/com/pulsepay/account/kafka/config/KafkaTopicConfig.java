@@ -31,10 +31,16 @@ public class KafkaTopicConfig {
             t(KafkaTopics.ACCOUNT_SUSPENDED, STD),
             t(KafkaTopics.ACCOUNT_BALANCE_UPDATED, STD),
             // Routing topics published by account-service to trigger downstream flows
-            t("banking.kyc.initiation", STD),
-            t("banking.fraud.check", STD),
-            t("banking.notifications.account", STD),
-            t("pulsepay.account.compensation", STD),
+//            t("banking.kyc.initiation", STD),
+//            t("banking.fraud.check", STD),
+//            t("banking.notifications.account", STD),
+//            t("pulsepay.account.compensation", STD),
+            
+            t(KafkaTopics.KYC_INITIATED, STD),
+            t(KafkaTopics.ACCOUNT_FRAUD_CHECKED, STD),
+            t(KafkaTopics.NOTIFICATION_ACCOUNT, STD),
+            t(KafkaTopics.ACCOUNT_COMPENSATION, STD),
+            
             t(KafkaTopics.CUSTOMER_LOGIN, STD),
             t(KafkaTopics.ACCOUNT_KYC_COMPLETED, STD),
             t(KafkaTopics.ACCOUNT_FRAUD_CHECKED, STD),

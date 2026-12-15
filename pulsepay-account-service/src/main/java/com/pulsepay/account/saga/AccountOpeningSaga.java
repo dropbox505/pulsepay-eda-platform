@@ -8,6 +8,7 @@ import com.pulsepay.account.interfaces.AccountRepository;
 import com.pulsepay.account.interfaces.EventPublisher;
 import com.pulsepay.account.interfaces.SagaRepository;
 import com.pulsepay.account.kafka.producer.KafkaEventPublisher;
+import com.pulsepay.events.config.KafkaTopics;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -279,7 +280,7 @@ public class AccountOpeningSaga {
             event.put("accountId", accountId);
             event.put("eventType", "ACCOUNT_ACTIVATED");
             event.put("timestamp", java.time.LocalDateTime.now().toString());
-            eventPublisher.publish("banking.notifications.account", accountId, event);
+            eventPublisher.publish(KafkaTopics.NOTIFICATION_ACCOUNT, accountId, event);
         } catch (Exception e) {
             log.error("Failed to publish account activation notification for account: {}", accountId, e);
         }
@@ -293,7 +294,7 @@ public class AccountOpeningSaga {
             event.put("eventType", "ACCOUNT_OPENING_CANCELLED");
             event.put("reason", reason);
             event.put("timestamp", java.time.LocalDateTime.now().toString());
-            eventPublisher.publish("pulsepay.account.compensation", accountId, event);
+            eventPublisher.publish(KafkaTopics.ACCOUNT_COMPENSATION, accountId, event);
         } catch (Exception e) {
             log.error("Failed to publish compensation event for account: {}", accountId, e);
         }
