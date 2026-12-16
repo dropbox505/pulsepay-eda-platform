@@ -31,7 +31,7 @@ class OutboxPublisherServiceTest {
 
     @Test
     void publishPendingEvents_no_pending_does_nothing() {
-        when(outboxEventRepository.findByPublishedFalseAndRetryCountLessThan(anyInt()))
+        when(outboxEventRepository.findPendingEventsForUpdate(anyInt()))
                 .thenReturn(Collections.emptyList());
 
         service.publishPendingEvents();
@@ -51,7 +51,7 @@ class OutboxPublisherServiceTest {
                 .retryCount(0)
                 .build();
 
-        when(outboxEventRepository.findByPublishedFalseAndRetryCountLessThan(5))
+        when(outboxEventRepository.findPendingEventsForUpdate(5))
                 .thenReturn(List.of(event));
 
         service.publishPendingEvents();
@@ -73,7 +73,7 @@ class OutboxPublisherServiceTest {
                 .retryCount(0)
                 .build();
 
-        when(outboxEventRepository.findByPublishedFalseAndRetryCountLessThan(5))
+        when(outboxEventRepository.findPendingEventsForUpdate(5))
                 .thenReturn(List.of(event));
         doThrow(new RuntimeException("Kafka unavailable"))
                 .when(transactionEventPublisher).publishRaw(any(), any(), any());
@@ -92,7 +92,7 @@ class OutboxPublisherServiceTest {
         OutboxEvent e2 = OutboxEvent.builder().id(UUID.randomUUID()).eventType("T2").aggregateId("a2").payload("{}").published(false).retryCount(0).build();
         OutboxEvent e3 = OutboxEvent.builder().id(UUID.randomUUID()).eventType("T3").aggregateId("a3").payload("{}").published(false).retryCount(0).build();
 
-        when(outboxEventRepository.findByPublishedFalseAndRetryCountLessThan(5))
+        when(outboxEventRepository.findPendingEventsForUpdate(5))
                 .thenReturn(List.of(e1, e2, e3));
 
         service.publishPendingEvents();

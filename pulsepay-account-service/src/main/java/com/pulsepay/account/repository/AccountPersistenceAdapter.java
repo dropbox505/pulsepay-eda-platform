@@ -28,6 +28,11 @@ public class AccountPersistenceAdapter implements AccountRepository {
     }
 
     @Override
+    public Optional<Account> findByIdForUpdate(UUID id) {
+        return jpaRepository.findByIdForUpdate(id);
+    }
+
+    @Override
     public Optional<Account> findByAccountId(String accountId) {
         return jpaRepository.findByAccountIdWithCustomer(accountId);
     }

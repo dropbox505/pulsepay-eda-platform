@@ -62,13 +62,18 @@ public class TransactionServiceImpl implements TransactionService {
     @Transactional
     public TransactionResponse initiateTransaction(TransactionRequest request) {
         // 1. Idempotency check
-        Optional<UUID> existing = idempotencyService.getExistingTransaction(request.getIdempotencyKey());
-        if (existing.isPresent()) {
-            log.info("Idempotent request detected, returning existing transaction: {}", existing.get());
-            return transactionRepository.findById(existing.get())
+        Optional<UUID> cachedExisting = idempotencyService.getExistingTransaction(request.getIdempotencyKey());
+        Optional<UUID> persistedExisting = cachedExisting.isPresent()
+                ? cachedExisting
+                : transactionRepository.findByIdempotencyKey(request.getIdempotencyKey())
+                        .map(Transaction::getId);
+        if (persistedExisting.isPresent()) {
+            final UUID existingId = persistedExisting.get();
+            log.info("Idempotent request detected, returning existing transaction: {}", existingId);
+            return transactionRepository.findById(existingId)
                     .map(transactionMapper::toResponse)
                     .orElseThrow(() -> new TransactionNotFoundException(
-                            "Idempotency record exists but transaction not found: " + existing.get()));
+                            "Idempotency record exists but transaction not found: " + existingId));
         }
 
         // 2. Build and persist transaction
@@ -121,26 +126,32 @@ public class TransactionServiceImpl implements TransactionService {
 
     /** Calls the account service to perform balance debits/credits and updates the transaction status accordingly. */
     private Transaction processTransactionWithAccountService(Transaction tx) {
+        boolean sourceDebited = false;
+        BalanceUpdateRequest balanceReq = BalanceUpdateRequest.builder()
+                .amount(tx.getAmount())
+                .currency(tx.getCurrency())
+                .transactionReference(tx.getReferenceNumber())
+                .description(tx.getDescription())
+                .build();
         try {
             tx.setStatus(TransactionStatus.PROCESSING);
             tx = transactionRepository.save(tx);
 
-            BalanceUpdateRequest balanceReq = BalanceUpdateRequest.builder()
-                    .amount(tx.getAmount())
-                    .currency(tx.getCurrency())
-                    .transactionReference(tx.getReferenceNumber())
-                    .description(tx.getDescription())
-                    .build();
-
             if (tx.getType() == TransactionType.DEPOSIT || tx.getType() == TransactionType.INTEREST_CREDIT) {
-                accountServiceClient.creditAccount(tx.getSourceAccountId(), balanceReq);
+                accountServiceClient.creditAccount(tx.getSourceAccountId(),
+                        balanceOperationKey(tx, "CREDIT", tx.getSourceAccountId()), balanceReq);
             } else if (tx.getType() == TransactionType.TRANSFER) {
-                accountServiceClient.debitAccount(tx.getSourceAccountId(), balanceReq);
+                accountServiceClient.debitAccount(tx.getSourceAccountId(),
+                        balanceOperationKey(tx, "DEBIT-SOURCE", tx.getSourceAccountId()), balanceReq);
+                sourceDebited = true;
                 if (tx.getTargetAccountId() != null) {
-                    accountServiceClient.creditAccount(tx.getTargetAccountId(), balanceReq);
+                    accountServiceClient.creditAccount(tx.getTargetAccountId(),
+                            balanceOperationKey(tx, "CREDIT-TARGET", tx.getTargetAccountId()), balanceReq);
                 }
             } else {
-                accountServiceClient.debitAccount(tx.getSourceAccountId(), balanceReq);
+                accountServiceClient.debitAccount(tx.getSourceAccountId(),
+                        balanceOperationKey(tx, "DEBIT", tx.getSourceAccountId()), balanceReq);
+                sourceDebited = true;
             }
 
             tx.setStatus(TransactionStatus.COMPLETED);
@@ -159,6 +170,17 @@ public class TransactionServiceImpl implements TransactionService {
             log.info("Transaction completed: id={} ref={}", tx.getId(), tx.getReferenceNumber());
 
         } catch (Exception e) {
+            if (tx.getType() == TransactionType.TRANSFER && sourceDebited) {
+                try {
+                    accountServiceClient.creditAccount(tx.getSourceAccountId(),
+                            balanceOperationKey(tx, "COMPENSATE-SOURCE", tx.getSourceAccountId()),
+                            balanceReq);
+                    log.warn("Compensated source debit for failed transfer: id={}", tx.getId());
+                } catch (Exception compensationError) {
+                    log.error("CRITICAL: source debit compensation failed for transaction {}", tx.getId(), compensationError);
+                    tx.setFailureReason("CRITICAL_COMPENSATION_REQUIRED: " + e.getMessage());
+                }
+            }
             log.error("Transaction processing failed: id={} error={}", tx.getId(), e.getMessage());
             tx.setStatus(TransactionStatus.FAILED);
             tx.setFailureReason(e.getMessage());
@@ -226,14 +248,18 @@ public class TransactionServiceImpl implements TransactionService {
                     .build();
 
             if (tx.getType() == TransactionType.DEPOSIT || tx.getType() == TransactionType.INTEREST_CREDIT) {
-                accountServiceClient.debitAccount(tx.getSourceAccountId(), balanceReq);
+                accountServiceClient.debitAccount(tx.getSourceAccountId(),
+                        balanceOperationKey(tx, "REVERSAL-DEBIT", tx.getSourceAccountId()), balanceReq);
             } else if (tx.getType() == TransactionType.TRANSFER) {
-                accountServiceClient.creditAccount(tx.getSourceAccountId(), balanceReq);
+                accountServiceClient.creditAccount(tx.getSourceAccountId(),
+                        balanceOperationKey(tx, "REVERSAL-CREDIT-SOURCE", tx.getSourceAccountId()), balanceReq);
                 if (tx.getTargetAccountId() != null) {
-                    accountServiceClient.debitAccount(tx.getTargetAccountId(), balanceReq);
+                    accountServiceClient.debitAccount(tx.getTargetAccountId(),
+                            balanceOperationKey(tx, "REVERSAL-DEBIT-TARGET", tx.getTargetAccountId()), balanceReq);
                 }
             } else {
-                accountServiceClient.creditAccount(tx.getSourceAccountId(), balanceReq);
+                accountServiceClient.creditAccount(tx.getSourceAccountId(),
+                        balanceOperationKey(tx, "REVERSAL-CREDIT", tx.getSourceAccountId()), balanceReq);
             }
         } catch (Exception e) {
             log.error("Failed to reverse account balances for transaction {}: {}", id, e.getMessage());
@@ -340,5 +366,10 @@ public class TransactionServiceImpl implements TransactionService {
         } catch (JsonProcessingException e) {
             log.error("Failed to serialize outbox event for aggregate {}: {}", aggregateId, e.getMessage());
         }
+    }
+
+    private UUID balanceOperationKey(Transaction transaction, String operation, UUID accountId) {
+        String source = transaction.getIdempotencyKey() + "|" + operation + "|" + accountId;
+        return UUID.nameUUIDFromBytes(source.getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 }

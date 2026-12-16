@@ -4,6 +4,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.data.jpa.repository.Lock;
+import jakarta.persistence.LockModeType;
 import org.springframework.stereotype.Repository;
 
 import com.pulsepay.account.entity.OutboxEvent;
@@ -20,6 +22,10 @@ public interface OutboxJpaRepository extends JpaRepository<OutboxEvent, UUID> {
 
     @Query("SELECT o FROM OutboxEvent o WHERE o.status = 'PENDING' AND o.retryCount < :maxRetries ORDER BY o.createdAt ASC")
     List<OutboxEvent> findPendingEventsWithRetryLimit(@Param("maxRetries") int maxRetries);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query(value = "SELECT * FROM outbox_events WHERE status = 'PENDING' AND retry_count < :maxRetries ORDER BY created_at ASC LIMIT 100 FOR UPDATE SKIP LOCKED", nativeQuery = true)
+    List<OutboxEvent> findPendingEventsForUpdate(@Param("maxRetries") int maxRetries);
 
     @Modifying
     @Query("UPDATE OutboxEvent o SET o.status = :status WHERE o.id = :id")

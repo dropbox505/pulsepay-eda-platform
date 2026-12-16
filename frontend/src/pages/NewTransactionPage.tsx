@@ -52,6 +52,7 @@ const schema = z
     ]),
     sourceAccountId: z.string().min(1, 'Select a source account'),
     sourceAccountNumber: z.string().min(1),
+    targetAccountId: z.string().optional(),
     targetAccountNumber: z.string().optional(),
     amount: z.coerce
       .number({ invalid_type_error: 'Enter a valid amount' })
@@ -64,11 +65,11 @@ const schema = z
       .default('WEB'),
   })
   .superRefine((val, ctx) => {
-    if (val.type === 'TRANSFER' && !val.targetAccountNumber) {
+    if (val.type === 'TRANSFER' && !val.targetAccountId) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: 'Target account number is required for transfers',
-        path: ['targetAccountNumber'],
+        message: 'Target account ID is required for transfers',
+        path: ['targetAccountId'],
       });
     }
   });
@@ -131,6 +132,7 @@ const NewTransactionPage: React.FC = () => {
         idempotencyKey: crypto.randomUUID(),
         sourceAccountId: values.sourceAccountId,
         sourceAccountNumber: values.sourceAccountNumber,
+        targetAccountId: values.targetAccountId,
         targetAccountNumber: values.targetAccountNumber,
         amount: values.amount,
         currency: values.currency,
@@ -250,7 +252,7 @@ const NewTransactionPage: React.FC = () => {
                           if (acc) setValue('sourceAccountNumber', acc.accountNumber);
                         }}
                       >
-                        {(accounts ?? []).map((acc) => (
+                        {(accounts ?? []).filter((acc) => acc.accountStatus === 'ACTIVE').map((acc) => (
                           <MenuItem key={acc.accountId} value={acc.accountId}>
                             {acc.accountNumber} — {formatCurrency(acc.balance, acc.currency)} ({acc.accountType})
                           </MenuItem>
@@ -266,22 +268,38 @@ const NewTransactionPage: React.FC = () => {
 
               {/* Target account (transfer only) */}
               {selectedType === 'TRANSFER' && (
-                <Grid item xs={12}>
-                  <Controller
-                    name="targetAccountNumber"
-                    control={control}
-                    render={({ field }) => (
-                      <TextField
-                        {...field}
-                        fullWidth
-                        label="Target Account Number"
-                        placeholder="Enter recipient account number"
-                        error={Boolean(errors.targetAccountNumber)}
-                        helperText={errors.targetAccountNumber?.message}
-                      />
-                    )}
-                  />
-                </Grid>
+                <>
+                  <Grid item xs={12} sm={6}>
+                    <Controller
+                      name="targetAccountId"
+                      control={control}
+                      render={({ field }) => (
+                        <TextField
+                          {...field}
+                          fullWidth
+                          label="Target Account ID"
+                          placeholder="UUID of recipient account"
+                          error={Boolean(errors.targetAccountId)}
+                          helperText={errors.targetAccountId?.message ?? 'Required for the backend ledger entry'}
+                        />
+                      )}
+                    />
+                  </Grid>
+                  <Grid item xs={12} sm={6}>
+                    <Controller
+                      name="targetAccountNumber"
+                      control={control}
+                      render={({ field }) => (
+                        <TextField
+                          {...field}
+                          fullWidth
+                          label="Target Account Number (optional)"
+                          placeholder="Recipient display account number"
+                        />
+                      )}
+                    />
+                  </Grid>
+                </>
               )}
 
               {/* Amount */}
@@ -362,7 +380,7 @@ const NewTransactionPage: React.FC = () => {
                 {[
                   ['Type', getValues('type').replace(/_/g, ' ')],
                   ['From', `${selectedAccount?.accountNumber ?? ''} (${selectedAccount?.accountType ?? ''})`],
-                  ['To', getValues('targetAccountNumber') || '—'],
+                  ['To', getValues('targetAccountNumber') || getValues('targetAccountId') || '—'],
                   ['Amount', formatCurrency(Number(getValues('amount')) || 0, getValues('currency'))],
                   ['Currency', getValues('currency')],
                   ['Description', getValues('description') || '—'],

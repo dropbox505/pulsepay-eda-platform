@@ -45,6 +45,16 @@ public class AccountSaga {
     @Column(name = "compensation_data", columnDefinition = "TEXT")
     private String compensationData;
 
+    @Column(name = "deadline_at")
+    private LocalDateTime deadlineAt;
+
+    @Column(name = "retry_count", nullable = false)
+    @Builder.Default
+    private Integer retryCount = 0;
+
+    @Column(name = "last_error", length = 1000)
+    private String lastError;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;

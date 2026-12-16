@@ -14,6 +14,7 @@ function getStatusConfig(status: string): { label: string; color: 'default' | 'p
       return { label: status === 'ACTIVE' ? 'Active' : 'KYC Approved', color: 'success', variant: 'filled' };
     case 'PENDING':
     case 'KYC_PENDING':
+    case 'PENDING_KYC':
       return { label: 'Pending', color: 'warning', variant: 'filled' };
     case 'KYC_IN_PROGRESS':
       return { label: 'KYC In Progress', color: 'info', variant: 'filled' };

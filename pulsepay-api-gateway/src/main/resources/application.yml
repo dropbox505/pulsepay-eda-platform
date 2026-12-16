@@ -1,13 +1,16 @@
 server:
   port: 8080
   shutdown: graceful
-  netty:
-    connection-timeout: 10s
-    idle-timeout: 60s
 
 spring:
   profiles:
     active: dev
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+  shutdown: graceful
+  netty:
+    connection-timeout: 10s
+    idle-timeout: 60s
 
   application:
     name: pulsepay-api-gateway
@@ -307,7 +310,7 @@ springdoc:
 eureka:
   client:
     service-url:
-      defaultZone: http://eurekauser:eurekapass@localhost:8761/eureka/
+      defaultZone: ${EUREKA_CLIENT_SERVICEURL_DEFAULTZONE:http://localhost:8761/eureka/}
     fetch-registry: true
     register-with-eureka: true
   instance:
@@ -325,7 +328,7 @@ management:
         include: health,info,metrics,gateway,circuitbreakers,ratelimiters
   endpoint:
     health:
-      show-details: always
+      show-details: when_authorized
       probes:
         enabled: true
     gateway:
@@ -337,30 +340,38 @@ management:
       enabled: true
     circuitbreakers:
       enabled: true
-#  tracing:
-#    sampling:
-#      probability: 1.0
-#  zipkin:
-#    tracing:
-#      endpoint: http://localhost:9411/api/v2/spans
+  tracing:
+    sampling:
+      probability: 1.0
+  zipkin:
+    tracing:
+      endpoint: ${ZIPKIN_TRACING_ENDPOINT:http://localhost:9411/api/v2/spans}
 
 # ----------------------------------------------------------------
 # JWT (overridden by shared config from Config Server)
 # ----------------------------------------------------------------
 jwt:
-  secret: ${JWT_SECRET:dGVzdC1kZXYtand0LXNlY3JldC1rZXktZm9yLWxvY2FsLWRldmVsb3BtZW50LW9ubHk=}
+  secret: ${JWT_SECRET}
   expiration: 86400000
   issuer: pulsepay-eda-platform
+  audience: pulsepay-api
+  clock-skew-seconds: 30
 
 # ----------------------------------------------------------------
 # Logging
 # ----------------------------------------------------------------
 logging:
+  file:
+    path: ${LOG_PATH:logs}
   level:
+    root: INFO
+    com.pulsepay.gateway: ${APP_LOG_LEVEL:DEBUG}
     com.pulsepay: INFO
-    org.springframework.cloud.gateway: INFO
+    org.springframework: WARN
+    org.springframework.cloud.gateway: WARN
     org.springframework.security: WARN
+    org.hibernate: WARN
+    org.apache.kafka: INFO
+    org.springframework.kafka: INFO
     io.github.resilience4j: INFO
     reactor.netty: WARN
-  pattern:
-    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] [%X{traceId}/%X{spanId}] %-5level %logger{36} - %msg%n"

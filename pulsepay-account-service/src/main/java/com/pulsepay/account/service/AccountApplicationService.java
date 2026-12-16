@@ -2,6 +2,7 @@ package com.pulsepay.account.service;
 
 import com.pulsepay.account.dto.AccountResponse;
 import com.pulsepay.account.dto.OpenAccountRequest;
+import com.pulsepay.account.dto.BalanceUpdateRequest;
 import com.pulsepay.account.entity.*;
 import com.pulsepay.account.events.AccountClosedEvent;
 import com.pulsepay.account.events.AccountOpenedEvent;
@@ -10,6 +11,7 @@ import com.pulsepay.account.events.AccountSuspendedEvent;
 import com.pulsepay.account.exception.AccountNotFoundException;
 import com.pulsepay.account.exception.DuplicateAccountException;
 import com.pulsepay.account.interfaces.*;
+import com.pulsepay.account.repository.BalanceOperationRepository;
 import com.pulsepay.account.kafka.producer.KafkaEventPublisher;
 import com.pulsepay.account.mapper.AccountMapper;
 import com.pulsepay.account.saga.AccountOpeningSaga;
@@ -53,6 +55,7 @@ public class AccountApplicationService implements AccountUseCase {
     private final AccountOpeningSaga accountOpeningSaga;
     private final ObjectMapper objectMapper;
     private final KafkaEventPublisher kafkaEventPublisher;
+    private final BalanceOperationRepository balanceOperationRepository;
 
     /** Opens a new bank account for the given customer, persists it, and initiates the account-opening saga. */
     @Override
@@ -284,6 +287,62 @@ public class AccountApplicationService implements AccountUseCase {
         Account account = accountRepository.findByAccountId(accountId)
             .orElseThrow(() -> new AccountNotFoundException(accountId, true));
         return account.getBalance();
+    }
+
+    @Override
+    @Transactional
+    public void debitAccount(UUID accountId, UUID operationKey, BalanceUpdateRequest request) {
+        applyBalanceOperation(accountId, operationKey, request, BalanceOperationType.DEBIT);
+    }
+
+    @Override
+    @Transactional
+    public void creditAccount(UUID accountId, UUID operationKey, BalanceUpdateRequest request) {
+        applyBalanceOperation(accountId, operationKey, request, BalanceOperationType.CREDIT);
+    }
+
+    private void applyBalanceOperation(UUID accountId, UUID operationKey,
+                                       BalanceUpdateRequest request,
+                                       BalanceOperationType operationType) {
+        String key = operationKey.toString();
+        Optional<BalanceOperation> existing = balanceOperationRepository.findByOperationKey(key);
+        if (existing.isPresent()) {
+            return;
+        }
+
+        if (request.amount() == null || request.amount().signum() <= 0) {
+            throw new IllegalArgumentException("Amount must be greater than zero");
+        }
+
+        Account account = accountRepository.findByIdForUpdate(accountId)
+                .orElseThrow(() -> new AccountNotFoundException(accountId.toString(), true));
+
+        if (account.getAccountStatus() != AccountStatus.ACTIVE) {
+            throw new IllegalStateException("Balance changes require an ACTIVE account");
+        }
+        if (!account.getCurrency().equalsIgnoreCase(request.currency())) {
+            throw new IllegalArgumentException("Currency does not match account currency");
+        }
+
+        if (operationType == BalanceOperationType.DEBIT) {
+            BigDecimal available = account.getBalance().add(account.getOverdraftLimit());
+            if (available.compareTo(request.amount()) < 0) {
+                throw new IllegalStateException("Insufficient account balance");
+            }
+            account.setBalance(account.getBalance().subtract(request.amount()));
+        } else {
+            account.setBalance(account.getBalance().add(request.amount()));
+        }
+
+        accountRepository.save(account);
+        balanceOperationRepository.save(BalanceOperation.builder()
+                .operationKey(key)
+                .accountId(accountId)
+                .operationType(operationType)
+                .amount(request.amount())
+                .currency(request.currency().toUpperCase())
+                .transactionReference(request.transactionReference())
+                .build());
     }
 
     /** Creates and persists a new Customer entity from the given account-opening request. */

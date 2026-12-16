@@ -68,9 +68,10 @@ public class JwtAuthenticationFilter implements WebFilter {
                         return authenticate(token, exchange, chain);
                     })
                     .onErrorResume(ex -> {
-                        // Fail open — Redis down should not block legitimate requests
-                        log.error("Redis blacklist check failed, allowing request: {}", ex.getMessage());
-                        return authenticate(token, exchange, chain);
+                        log.error("Redis blacklist check unavailable: {}", ex.getMessage());
+                        exchange.getResponse().setStatusCode(HttpStatus.SERVICE_UNAVAILABLE);
+                        exchange.getResponse().getHeaders().set("Retry-After", "5");
+                        return exchange.getResponse().setComplete();
                     });
         }
 
@@ -101,6 +102,12 @@ public class JwtAuthenticationFilter implements WebFilter {
             String rolesHeader = String.join(",", roles);
 
             ServerHttpRequest mutatedRequest = exchange.getRequest().mutate()
+                    .headers(headers -> {
+                        headers.remove(HEADER_USER_ID);
+                        headers.remove(HEADER_USER_ROLE);
+                        headers.remove("X-Forwarded-For");
+                        headers.remove("X-Real-IP");
+                    })
                     .header(HEADER_USER_ID, userId)
                     .header(HEADER_USER_ROLE, rolesHeader)
                     .header(HEADER_CORRELATION_ID, correlationId)

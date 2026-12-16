@@ -43,7 +43,7 @@ public class FraudRecord {
     @Column(name = "fraud_status", nullable = false)
     private FraudStatus fraudStatus;
 
-    @ElementCollection(fetch = FetchType.EAGER)
+    @ElementCollection(fetch = FetchType.LAZY)
     @CollectionTable(name = "fraud_risk_factors", joinColumns = @JoinColumn(name = "fraud_record_id"))
     @Column(name = "risk_factor")
     @Builder.Default

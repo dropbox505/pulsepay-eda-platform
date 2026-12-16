@@ -17,6 +17,7 @@ import org.springframework.kafka.support.SendResult;
 import org.springframework.stereotype.Component;
 
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
 @Component
 @RequiredArgsConstructor
@@ -48,27 +49,22 @@ public class KafkaEventPublisher implements EventPublisher {
     @Override
     public void publishAccountOpenedEvent(AccountOpenedEvent event) {
         log.info("Publishing AccountOpenedEvent for accountId: {}", event.getAccountId());
-
-        CompletableFuture<SendResult<String, Object>> future = kafkaTemplate.send(
-            KafkaTopics.ACCOUNT_OPENED,
-            event.getAccountId(),
-            event
-        );
-
-        future.whenComplete((result, throwable) -> {
-            if (throwable != null) {
-                log.error("Failed to publish AccountOpenedEvent for accountId: {}. Error: {}",
-                    event.getAccountId(), throwable.getMessage(), throwable);
-                publishToDlt(KafkaTopics.ACCOUNT_OPENED, event.getAccountId(), event, throwable);
-            } else {
-                log.debug("AccountOpenedEvent published successfully for accountId: {}. " +
-                        "Topic: {}, Partition: {}, Offset: {}",
+        try {
+            SendResult<String, Object> result = kafkaTemplate.send(
+                KafkaTopics.ACCOUNT_OPENED,
+                event.getAccountId(),
+                event
+            ).get(30, TimeUnit.SECONDS);
+            log.debug("AccountOpenedEvent published successfully for accountId: {}. " +
+                            "Topic: {}, Partition: {}, Offset: {}",
                     event.getAccountId(),
                     result.getRecordMetadata().topic(),
                     result.getRecordMetadata().partition(),
                     result.getRecordMetadata().offset());
-            }
-        });
+        } catch (Exception ex) {
+            log.error("Failed to publish AccountOpenedEvent for accountId: {}", event.getAccountId(), ex);
+            throw new RuntimeException("Failed to publish AccountOpenedEvent", ex);
+        }
     }
 
     @Override
@@ -82,22 +78,11 @@ public class KafkaEventPublisher implements EventPublisher {
     @Override
     public void publish(String topic, String key, Object payload) {
         log.debug("Publishing event to topic: {} with key: {}", topic, key);
-
         try {
-            CompletableFuture<SendResult<String, Object>> future = kafkaTemplate.send(topic, key, payload);
-
-            future.whenComplete((result, throwable) -> {
-                if (throwable != null) {
-                    log.error("Failed to publish event to topic: {} with key: {}. Error: {}",
-                        topic, key, throwable.getMessage(), throwable);
-                    publishToDlt(topic, key, payload, throwable);
-                } else {
-                    log.debug("Event published successfully to topic: {}, partition: {}, offset: {}",
-                        topic,
-                        result.getRecordMetadata().partition(),
-                        result.getRecordMetadata().offset());
-                }
-            });
+            SendResult<String, Object> result = kafkaTemplate.send(topic, key, payload)
+                    .get(30, TimeUnit.SECONDS);
+            log.debug("Event published successfully to topic: {}, partition: {}, offset: {}",
+                    topic, result.getRecordMetadata().partition(), result.getRecordMetadata().offset());
         } catch (Exception e) {
             log.error("Error publishing event to topic: {} with key: {}", topic, key, e);
             publishToDlt(topic, key, payload, e);

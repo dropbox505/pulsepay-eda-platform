@@ -49,7 +49,7 @@ public class KycRecord {
     @Column(name = "risk_score")
     private Integer riskScore;
 
-    @OneToMany(mappedBy = "kycRecord", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
+    @OneToMany(mappedBy = "kycRecord", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     @Builder.Default
     private List<VerificationStep> verificationSteps = new ArrayList<>();
 

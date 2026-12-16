@@ -68,6 +68,16 @@ public class GlobalExceptionHandler {
 
     // === 400 Bad Request ===
 
+    @ExceptionHandler({IllegalArgumentException.class, IllegalStateException.class})
+    public ResponseEntity<ApiError> handleIllegalState(
+            RuntimeException ex, HttpServletRequest request) {
+        log.warn("Invalid request to {}: {}", request.getRequestURI(), ex.getMessage());
+        HttpStatus status = ex instanceof IllegalStateException
+                ? HttpStatus.CONFLICT
+                : HttpStatus.BAD_REQUEST;
+        return buildError(status, ex.getMessage(), request.getRequestURI());
+    }
+
     /** Handles bean validation failures and returns a 400 Bad Request response with field-level error details. */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiError> handleValidationErrors(

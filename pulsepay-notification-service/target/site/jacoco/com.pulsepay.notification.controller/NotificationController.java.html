@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>NotificationController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Notification Service</a> &gt; <a href="index.source.html" class="el_package">com.pulsepay.notification.controller</a> &gt; <span class="el_source">NotificationController.java</span></div><h1>NotificationController.java</h1><pre class="source lang-java linenums">package com.pulsepay.notification.controller;
+
+import com.pulsepay.notification.dto.NotificationResponse;
+import com.pulsepay.notification.dto.NotificationStatusResponse;
+import com.pulsepay.notification.entity.NotificationRecord;
+import com.pulsepay.notification.entity.NotificationStatus;
+import com.pulsepay.notification.mapper.NotificationMapper;
+import com.pulsepay.notification.service.NotificationApplicationService;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * REST controller exposing endpoints for querying notification history, status, and triggering manual retries.
+ *
+ * @author hamaridi
+ * @date 11-12-2026
+ */
+<span class="fc" id="L27">@Slf4j</span>
+@RestController
+@RequestMapping(&quot;/api/v1/notifications&quot;)
+@RequiredArgsConstructor
+@Tag(name = &quot;Notifications&quot;, description = &quot;Notification management API&quot;)
+public class NotificationController {
+
+    private final NotificationApplicationService notificationApplicationService;
+    private final NotificationMapper notificationMapper;
+
+    /** Returns the full notification history list for the specified account ID. */
+    @GetMapping(&quot;/{accountId}&quot;)
+    @Operation(summary = &quot;Get notification history for an account&quot;,
+               description = &quot;Returns all notifications sent for the given account ID&quot;)
+    public ResponseEntity&lt;List&lt;NotificationResponse&gt;&gt; getNotificationHistory(
+            @Parameter(description = &quot;Account ID&quot;, required = true)
+            @PathVariable String accountId) {
+
+<span class="fc" id="L45">        log.info(&quot;Fetching notification history for accountId={}&quot;, accountId);</span>
+<span class="fc" id="L46">        List&lt;NotificationRecord&gt; records = notificationApplicationService.getNotificationHistory(accountId);</span>
+<span class="fc" id="L47">        List&lt;NotificationResponse&gt; responses = notificationMapper.toNotificationResponseList(records);</span>
+<span class="fc" id="L48">        return ResponseEntity.ok(responses);</span>
+    }
+
+    /** Returns the current delivery status of a notification identified by its unique notification ID. */
+    @GetMapping(&quot;/status/{notificationId}&quot;)
+    @Operation(summary = &quot;Get notification status&quot;,
+               description = &quot;Returns the status of a specific notification by its unique notification ID&quot;)
+    public ResponseEntity&lt;NotificationStatusResponse&gt; getNotificationStatus(
+            @Parameter(description = &quot;Notification ID&quot;, required = true)
+            @PathVariable String notificationId) {
+
+<span class="fc" id="L59">        log.info(&quot;Fetching notification status for notificationId={}&quot;, notificationId);</span>
+<span class="fc" id="L60">        Optional&lt;NotificationRecord&gt; record = notificationApplicationService.getByNotificationId(notificationId);</span>
+
+<span class="fc" id="L62">        return record</span>
+<span class="fc" id="L63">                .map(r -&gt; ResponseEntity.ok(notificationMapper.toNotificationStatusResponse(r)))</span>
+<span class="fc" id="L64">                .orElseThrow(() -&gt; new ResourceNotFoundException(</span>
+                        &quot;Notification not found with id: &quot; + notificationId));
+    }
+
+    /** Manually triggers a re-send for a failed or pending notification by its unique notification ID. */
+    @PostMapping(&quot;/retry/{notificationId}&quot;)
+    @Operation(summary = &quot;Retry a failed notification&quot;,
+               description = &quot;Manually triggers a retry for a failed notification&quot;)
+    public ResponseEntity&lt;NotificationResponse&gt; retryNotification(
+            @Parameter(description = &quot;Notification ID&quot;, required = true)
+            @PathVariable String notificationId) {
+
+<span class="fc" id="L76">        log.info(&quot;Manual retry requested for notificationId={}&quot;, notificationId);</span>
+
+<span class="fc" id="L78">        NotificationRecord record = notificationApplicationService</span>
+<span class="fc" id="L79">                .getByNotificationId(notificationId)</span>
+<span class="fc" id="L80">                .orElseThrow(() -&gt; new ResourceNotFoundException(</span>
+                        &quot;Notification not found with id: &quot; + notificationId));
+
+<span class="fc bfc" id="L83" title="All 2 branches covered.">        if (record.getStatus() == NotificationStatus.SENT) {</span>
+<span class="fc" id="L84">            log.warn(&quot;Notification {} already SENT, skipping retry&quot;, notificationId);</span>
+<span class="fc" id="L85">            return ResponseEntity.ok(notificationMapper.toNotificationResponse(record));</span>
+        }
+
+        try {
+<span class="pc bpc" id="L89" title="2 of 4 branches missed.">            switch (record.getNotificationType()) {</span>
+<span class="fc" id="L90">                case EMAIL -&gt; notificationApplicationService.sendEmail(</span>
+<span class="fc" id="L91">                        record.getRecipient(), record.getSubject(), record.getMessage());</span>
+<span class="fc" id="L92">                case SMS -&gt; notificationApplicationService.sendSms(</span>
+<span class="fc" id="L93">                        record.getRecipient(), record.getMessage());</span>
+<span class="nc" id="L94">                case PUSH -&gt; log.info(&quot;Retrying PUSH notification for recipient={}&quot;, record.getRecipient());</span>
+            }
+
+<span class="fc" id="L97">            record.setStatus(NotificationStatus.SENT);</span>
+<span class="fc" id="L98">            record.setRetryCount(record.getRetryCount() + 1);</span>
+<span class="fc" id="L99">            record.setSentAt(java.time.LocalDateTime.now());</span>
+<span class="fc" id="L100">            record.setFailureReason(null);</span>
+<span class="fc" id="L101">            notificationApplicationService.saveNotificationRecord(record);</span>
+
+<span class="fc" id="L103">            log.info(&quot;Manual retry succeeded for notificationId={}&quot;, notificationId);</span>
+<span class="fc" id="L104">            return ResponseEntity.ok(notificationMapper.toNotificationResponse(record));</span>
+
+<span class="fc" id="L106">        } catch (Exception e) {</span>
+<span class="fc" id="L107">            log.error(&quot;Manual retry failed for notificationId={}: {}&quot;, notificationId, e.getMessage(), e);</span>
+<span class="fc" id="L108">            record.setStatus(NotificationStatus.FAILED);</span>
+<span class="fc" id="L109">            record.setRetryCount(record.getRetryCount() + 1);</span>
+<span class="fc" id="L110">            record.setFailureReason(&quot;Manual retry failed: &quot; + e.getMessage());</span>
+<span class="fc" id="L111">            notificationApplicationService.saveNotificationRecord(record);</span>
+<span class="fc" id="L112">            return ResponseEntity.internalServerError().build();</span>
+        }
+    }
+
+    /**
+     * Runtime exception thrown when a requested notification resource cannot be found.
+     *
+     * @author hamaridi
+     * @date 11-12-2026
+     */
+    public static class ResourceNotFoundException extends RuntimeException {
+        /** Constructs a ResourceNotFoundException with a descriptive error message. */
+        public ResourceNotFoundException(String message) {
+<span class="fc" id="L125">            super(message);</span>
+<span class="fc" id="L126">        }</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

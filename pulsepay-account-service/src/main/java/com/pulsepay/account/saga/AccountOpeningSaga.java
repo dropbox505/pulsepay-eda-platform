@@ -14,8 +14,11 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.scheduling.annotation.Scheduled;
 
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -52,6 +55,7 @@ public class AccountOpeningSaga {
             .sagaId(sagaId)
             .accountId(accountId)
             .sagaState(SagaState.STARTED)
+            .deadlineAt(LocalDateTime.now().plusMinutes(30))
             .build();
 
         sagaRepository.save(saga);
@@ -302,12 +306,41 @@ public class AccountOpeningSaga {
 
     /** Guards against invalid saga state transitions and throws if the saga is already in a terminal state. */
     private void validateSagaTransition(AccountSaga saga, SagaState expected, SagaState next) {
+        if (saga.getSagaState() == SagaState.COMPLETED || saga.getSagaState() == SagaState.FAILED) {
+            throw new SagaException("Saga is already in terminal state: " + saga.getSagaState());
+        }
         if (saga.getSagaState() != expected) {
             log.warn("Unexpected saga state: {} for account: {}. Expected: {}",
                 saga.getSagaState(), saga.getAccountId(), expected);
+            throw new SagaException("Invalid saga transition from " + saga.getSagaState()
+                    + " for account " + saga.getAccountId() + "; expected " + expected);
         }
-        if (saga.getSagaState() == SagaState.COMPLETED || saga.getSagaState() == SagaState.FAILED) {
-            throw new SagaException("Saga is already in terminal state: " + saga.getSagaState());
+        if (saga.getDeadlineAt() != null && saga.getDeadlineAt().isBefore(LocalDateTime.now())) {
+            throw new SagaException("Saga deadline exceeded: " + saga.getSagaId());
+        }
+    }
+
+    /** Recovers sagas that missed KYC or fraud deadlines and moves them to compensation. */
+    @Scheduled(fixedDelayString = "${saga.recovery-delay-ms:60000}")
+    @Transactional
+    public void recoverExpiredSagas() {
+        List<AccountSaga> expired = sagaRepository.findExpired(
+                List.of(SagaState.KYC_PENDING, SagaState.FRAUD_PENDING,
+                        SagaState.NOTIFICATION_SENT, SagaState.COMPENSATING),
+                LocalDateTime.now());
+        for (AccountSaga saga : expired) {
+            if (saga.getRetryCount() == null) {
+                saga.setRetryCount(0);
+            }
+            saga.setRetryCount(saga.getRetryCount() + 1);
+            saga.setLastError("Saga deadline exceeded");
+            if (saga.getRetryCount() >= 5) {
+                saga.setSagaState(SagaState.COMPENSATING);
+                performCompensation(saga.getAccountId(), "Saga deadline exceeded");
+                saga.setSagaState(SagaState.FAILED);
+            }
+            saga.setDeadlineAt(LocalDateTime.now().plusMinutes(30));
+            sagaRepository.save(saga);
         }
     }
 

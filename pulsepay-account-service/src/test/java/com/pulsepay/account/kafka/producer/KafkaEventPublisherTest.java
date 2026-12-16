@@ -49,8 +49,10 @@ class KafkaEventPublisherTest {
             eq("ACC-001"), eq("{\"status\":\"PENDING_KYC\"}")))
             .thenReturn(new CompletableFuture<>());
 
-        publisher.publish("pulsepay.account.status.changed", "ACC-001",
-            "{\"status\":\"PENDING_KYC\"}");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+            publisher.publish("pulsepay.account.status.changed", "ACC-001",
+                "{\"status\":\"PENDING_KYC\"}")
+        ).isInstanceOf(RuntimeException.class);
 
         verify(kafkaTemplate).send("pulsepay.account.status.changed",
             "ACC-001", "{\"status\":\"PENDING_KYC\"}");

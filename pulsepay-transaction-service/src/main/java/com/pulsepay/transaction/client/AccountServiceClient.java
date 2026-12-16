@@ -5,6 +5,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 
 import java.util.UUID;
 
@@ -31,10 +32,20 @@ public interface AccountServiceClient {
     /** Sends a debit request to reduce the balance of the specified account. */
     @PutMapping("/api/v1/accounts/{accountId}/balance/debit")
     void debitAccount(@PathVariable("accountId") UUID accountId,
+                      @RequestHeader("Idempotency-Key") UUID idempotencyKey,
                       @RequestBody BalanceUpdateRequest request);
 
     /** Sends a credit request to increase the balance of the specified account. */
     @PutMapping("/api/v1/accounts/{accountId}/balance/credit")
     void creditAccount(@PathVariable("accountId") UUID accountId,
+                       @RequestHeader("Idempotency-Key") UUID idempotencyKey,
                        @RequestBody BalanceUpdateRequest request);
+
+    default void debitAccount(UUID accountId, BalanceUpdateRequest request) {
+        debitAccount(accountId, UUID.randomUUID(), request);
+    }
+
+    default void creditAccount(UUID accountId, BalanceUpdateRequest request) {
+        creditAccount(accountId, UUID.randomUUID(), request);
+    }
 }

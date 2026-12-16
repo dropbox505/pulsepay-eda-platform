@@ -23,7 +23,7 @@ global:
 
 # ─── Rule files ────────────────────────────────────────────────────────────────
 rule_files:
-  # - "rules/banking_alerts.yml"
+  - "rules/pulsepay_alerts.yml"
 
 # ─── Scrape configurations ─────────────────────────────────────────────────────
 scrape_configs:

@@ -17,14 +17,18 @@ import AccountBalanceWalletIcon from '@mui/icons-material/AccountBalanceWallet';
 import VerifiedUserIcon from '@mui/icons-material/VerifiedUser';
 import ReceiptIcon from '@mui/icons-material/Receipt';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
-import { useQuery } from '@tanstack/react-query';
+import SendIcon from '@mui/icons-material/Send';
+import PauseCircleIcon from '@mui/icons-material/PauseCircle';
+import CancelIcon from '@mui/icons-material/Cancel';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
-import { getAccount } from '../api/accountApi';
+import { getAccount, updateAccountStatus } from '../api/accountApi';
 import { getKycStatus } from '../api/kycApi';
 import MainLayout from '../components/Layout/MainLayout';
 import AccountStatusChip from '../components/Account/AccountStatusChip';
 import KycStatusStepper from '../components/Account/KycStatusStepper';
 import type { AccountResponse, KycStatusResponse } from '../types';
+import { useAuth } from '../hooks/useAuth';
 
 function formatCurrency(amount: number, currency = 'USD'): string {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(amount);
@@ -43,7 +47,18 @@ function formatDateTime(dateStr: string): string {
 const AccountDetailPage: React.FC = () => {
   const { accountId } = useParams<{ accountId: string }>();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { isAdmin } = useAuth();
   const [copied, setCopied] = React.useState(false);
+
+  const statusMutation = useMutation({
+    mutationFn: (status: 'ACTIVE' | 'SUSPENDED' | 'CLOSED') =>
+      updateAccountStatus(accountId!, status),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['account', accountId] });
+      queryClient.invalidateQueries({ queryKey: ['accounts'] });
+    },
+  });
 
   const {
     data: account,
@@ -217,7 +232,12 @@ const AccountDetailPage: React.FC = () => {
                 <Typography variant="h6" fontWeight={600}>
                   Transaction History
                 </Typography>
-                <Button size="small" startIcon={<ReceiptIcon />} variant="outlined">
+                <Button
+                  size="small"
+                  startIcon={<ReceiptIcon />}
+                  variant="outlined"
+                  onClick={() => navigate('/transactions')}
+                >
                   View All
                 </Button>
               </Box>
@@ -313,6 +333,15 @@ const AccountDetailPage: React.FC = () => {
               <Divider sx={{ mb: 2 }} />
               <Box display="flex" flexDirection="column" gap={1.5}>
                 <Button
+                  variant="contained"
+                  fullWidth
+                  startIcon={<SendIcon />}
+                  onClick={() => navigate('/transactions/new')}
+                  disabled={account.accountStatus !== 'ACTIVE'}
+                >
+                  Send Money
+                </Button>
+                <Button
                   variant="outlined"
                   fullWidth
                   startIcon={<VerifiedUserIcon />}
@@ -328,6 +357,34 @@ const AccountDetailPage: React.FC = () => {
                 >
                   Audit Trail
                 </Button>
+                {isAdmin && account.accountStatus === 'ACTIVE' && (
+                  <Button
+                    variant="outlined"
+                    color="warning"
+                    fullWidth
+                    startIcon={<PauseCircleIcon />}
+                    onClick={() => statusMutation.mutate('SUSPENDED')}
+                    disabled={statusMutation.isPending}
+                  >
+                    Suspend Account
+                  </Button>
+                )}
+                {isAdmin && account.accountStatus !== 'CLOSED' && (
+                  <Button
+                    variant="outlined"
+                    color="error"
+                    fullWidth
+                    startIcon={<CancelIcon />}
+                    onClick={() => {
+                      if (window.confirm('Close this account? This lifecycle action is irreversible.')) {
+                        statusMutation.mutate('CLOSED');
+                      }
+                    }}
+                    disabled={statusMutation.isPending}
+                  >
+                    Close Account
+                  </Button>
+                )}
               </Box>
             </Paper>
           </Grid>

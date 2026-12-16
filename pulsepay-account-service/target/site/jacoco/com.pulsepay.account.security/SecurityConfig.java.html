@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SecurityConfig.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Account Service</a> &gt; <a href="index.source.html" class="el_package">com.pulsepay.account.security</a> &gt; <span class="el_source">SecurityConfig.java</span></div><h1>SecurityConfig.java</h1><pre class="source lang-java linenums">package com.pulsepay.account.security;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+
+import java.util.List;
+
+/**
+ * Spring Security configuration that enforces stateless JWT authentication and configures CORS for all protected endpoints.
+ *
+ * @author hamaridi
+ * @date 11-12-2026
+ */
+@Configuration
+@EnableWebSecurity
+@EnableMethodSecurity(prePostEnabled = true)
+@RequiredArgsConstructor
+public class SecurityConfig {
+
+    private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final JwtAuthEntryPoint jwtAuthEntryPoint;
+
+    @Value(&quot;${cors.allowed-origins:http://localhost:3000,http://localhost:4200}&quot;)
+    private List&lt;String&gt; allowedOrigins;
+
+    /** Creates a BCryptPasswordEncoder with strength 12 for password hashing. */
+    @Bean
+    public BCryptPasswordEncoder passwordEncoder() {
+<span class="nc" id="L43">        return new BCryptPasswordEncoder(12);</span>
+    }
+
+    /** Configures the security filter chain with stateless sessions, JWT filter, and endpoint authorization rules. */
+    @Bean
+    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+<span class="nc" id="L49">        http</span>
+<span class="nc" id="L50">            .csrf(AbstractHttpConfigurer::disable)</span>
+<span class="nc" id="L51">            .cors(cors -&gt; cors.configurationSource(corsConfigurationSource()))</span>
+<span class="nc" id="L52">            .sessionManagement(session -&gt;</span>
+<span class="nc" id="L53">                session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))</span>
+<span class="nc" id="L54">            .exceptionHandling(ex -&gt;</span>
+<span class="nc" id="L55">                ex.authenticationEntryPoint(jwtAuthEntryPoint))</span>
+<span class="nc" id="L56">            .authorizeHttpRequests(auth -&gt; auth</span>
+                // Health and monitoring
+<span class="nc" id="L58">                .requestMatchers(&quot;/actuator/health&quot;, &quot;/actuator/info&quot;).permitAll()</span>
+                // OpenAPI / Swagger
+<span class="nc" id="L60">                .requestMatchers(</span>
+                    &quot;/swagger-ui/**&quot;,
+                    &quot;/swagger-ui.html&quot;,
+                    &quot;/v3/api-docs/**&quot;,
+                    &quot;/v3/api-docs.yaml&quot;
+<span class="nc" id="L65">                ).permitAll()</span>
+                // All other endpoints require authentication
+<span class="nc" id="L67">                .anyRequest().authenticated()</span>
+            )
+<span class="nc" id="L69">            .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);</span>
+
+<span class="nc" id="L71">        return http.build();</span>
+    }
+
+    /** Creates a CORS configuration source allowing the configured origins and standard HTTP methods. */
+    @Bean
+    public CorsConfigurationSource corsConfigurationSource() {
+<span class="nc" id="L77">        CorsConfiguration config = new CorsConfiguration();</span>
+<span class="nc" id="L78">        config.setAllowedOrigins(allowedOrigins);</span>
+<span class="nc" id="L79">        config.setAllowedMethods(List.of(&quot;GET&quot;, &quot;POST&quot;, &quot;PUT&quot;, &quot;PATCH&quot;, &quot;DELETE&quot;, &quot;OPTIONS&quot;));</span>
+<span class="nc" id="L80">        config.setAllowedHeaders(List.of(</span>
+            &quot;Authorization&quot;,
+            &quot;Content-Type&quot;,
+            &quot;Accept&quot;,
+            &quot;X-Requested-With&quot;,
+            &quot;X-Correlation-Id&quot;,
+            &quot;X-Request-Id&quot;
+        ));
+<span class="nc" id="L88">        config.setExposedHeaders(List.of(&quot;Authorization&quot;, &quot;X-Correlation-Id&quot;));</span>
+<span class="nc" id="L89">        config.setAllowCredentials(true);</span>
+<span class="nc" id="L90">        config.setMaxAge(3600L);</span>
+
+<span class="nc" id="L92">        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();</span>
+<span class="nc" id="L93">        source.registerCorsConfiguration(&quot;/**&quot;, config);</span>
+<span class="nc" id="L94">        return source;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

@@ -40,4 +40,10 @@ public class SagaPersistenceAdapter implements SagaRepository {
     public void updateSagaState(String sagaId, SagaState state) {
         jpaRepository.updateSagaState(sagaId, state);
     }
+
+    @Override
+    public java.util.List<AccountSaga> findExpired(
+            java.util.Collection<SagaState> states, java.time.LocalDateTime deadline) {
+        return jpaRepository.findBySagaStateInAndDeadlineAtBefore(states, deadline);
+    }
 }

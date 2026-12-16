@@ -2,7 +2,7 @@ spring:
   datasource:
     url: ${DB_URL:jdbc:postgresql://idempotencey-huge-front.sage.cloud.layerbase.dev:5432/pulsepay_user_db}
     username: ${DB_USERNAME:postgres}
-    password: ${DB_PASSWORD:8tVc1vSvQxMETD5Qd9L86QzE}
+    password: ${DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
     hikari:
       connection-timeout: 20000
@@ -38,7 +38,7 @@ spring:
     redis:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
-      password: ${REDIS_PASSWORD:pulsepay_redis_secret}
+      password: ${REDIS_PASSWORD}
       timeout: 2000ms
       lettuce:
         pool:
@@ -55,8 +55,8 @@ spring:
       sasl.mechanism: PLAIN
       security.protocol: SASL_SSL
     sasl:
-      username: ${KAFKA_API_KEY:TO6AB2CRKUMRSM72}
-      password: ${KAFKA_API_SECRET:cfltIMdtENGc0yKcSt6TEfS99Y8S4DbfepgqJN6867sgo+5Urb6/Q7UhvRtlx1Xw}
+      username: ${KAFKA_API_KEY}
+      password: ${KAFKA_API_SECRET}
     producer:
       max-block-ms: 10000
       request-timeout-ms: 30000
@@ -66,11 +66,11 @@ spring:
       fail-fast: false
 
 jwt:
-  secret: ${JWT_SECRET:dGVzdC1kZXYtand0LXNlY3JldC1rZXktZm9yLWxvY2FsLWRldmVsb3BtZW50LW9ubHk=}
+  secret: ${JWT_SECRET}
 
 twilio:
   account-sid: ${TWILIO_ACCOUNT_SID:ACaba9ca9e4755fd1cc495be5d97133223}
-  auth-token: ${TWILIO_AUTH_TOKEN:933a633dc2369998f980fa612cc670b7}
+  auth-token: ${TWILIO_AUTH_TOKEN}
   verify:
     service-sid: ${TWILIO_SERVICE_SID:VA498636857bd246a19ff7c8f91dac2ed5}
   mock-enabled: false
@@ -78,7 +78,7 @@ twilio:
 eureka:
   client:
     service-url:
-      defaultZone: http://eurekauser:eurekapass@localhost:8761/eureka/
+      defaultZone: ${EUREKA_CLIENT_SERVICEURL_DEFAULTZONE}
 
 #logging:
 #  level:

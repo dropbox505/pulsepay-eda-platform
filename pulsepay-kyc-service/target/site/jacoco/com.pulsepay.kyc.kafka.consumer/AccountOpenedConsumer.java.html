@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AccountOpenedConsumer.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">KYC Service</a> &gt; <a href="index.source.html" class="el_package">com.pulsepay.kyc.kafka.consumer</a> &gt; <span class="el_source">AccountOpenedConsumer.java</span></div><h1>AccountOpenedConsumer.java</h1><pre class="source lang-java linenums">package com.pulsepay.kyc.kafka.consumer;
+
+import com.pulsepay.kyc.entity.KycRecord;
+import com.pulsepay.kyc.service.KycApplicationService;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.kafka.annotation.KafkaListener;
+import org.springframework.kafka.support.Acknowledgment;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Duration;
+import java.util.Map;
+
+/**
+ * Kafka consumer listening for account-opened events and triggering KYC initiation with idempotency protection via Redis.
+ *
+ * @author hamaridi
+ * @date 11-12-2026
+ */
+@Component
+@RequiredArgsConstructor
+<span class="fc" id="L26">@Slf4j</span>
+public class AccountOpenedConsumer {
+
+    private final KycApplicationService kycApplicationService;
+    private final RedisTemplate&lt;String, String&gt; redisTemplate;
+
+    private static final String IDEMPOTENCY_KEY_PREFIX = &quot;kyc:processed:event:&quot;;
+<span class="fc" id="L33">    private static final Duration IDEMPOTENCY_TTL = Duration.ofHours(24);</span>
+
+    /** Consumes an AccountOpened event, checks idempotency via Redis, and initiates KYC verification. */
+    @KafkaListener(
+            topics = &quot;pulsepay.account.opened&quot;,
+            groupId = &quot;kyc-service-group&quot;,
+            containerFactory = &quot;kafkaListenerContainerFactory&quot;
+    )
+    @Transactional
+    public void handleAccountOpened(ConsumerRecord&lt;String, Object&gt; record,
+                                     Acknowledgment acknowledgment) {
+<span class="fc" id="L44">        String eventId = record.key();</span>
+<span class="fc" id="L45">        log.info(&quot;Received AccountOpenedEvent with key: {}, partition: {}, offset: {}&quot;,</span>
+<span class="fc" id="L46">                eventId, record.partition(), record.offset());</span>
+
+        try {
+            // Idempotency check
+<span class="fc" id="L50">            String idempotencyKey = IDEMPOTENCY_KEY_PREFIX + eventId;</span>
+<span class="fc" id="L51">            Boolean alreadyProcessed = redisTemplate.hasKey(idempotencyKey);</span>
+
+<span class="fc bfc" id="L53" title="All 2 branches covered.">            if (Boolean.TRUE.equals(alreadyProcessed)) {</span>
+<span class="fc" id="L54">                log.warn(&quot;Event {} already processed, skipping&quot;, eventId);</span>
+<span class="fc" id="L55">                acknowledgment.acknowledge();</span>
+<span class="fc" id="L56">                return;</span>
+            }
+
+<span class="fc" id="L59">            Object eventValue = record.value();</span>
+<span class="fc" id="L60">            processAccountOpenedEvent(eventId, eventValue);</span>
+
+            // Mark as processed
+<span class="fc" id="L63">            redisTemplate.opsForValue().set(idempotencyKey, &quot;processed&quot;, IDEMPOTENCY_TTL);</span>
+<span class="fc" id="L64">            acknowledgment.acknowledge();</span>
+
+<span class="fc" id="L66">        } catch (Exception e) {</span>
+<span class="fc" id="L67">            log.error(&quot;Error processing AccountOpenedEvent with key: {}&quot;, eventId, e);</span>
+            // Don't acknowledge - will be retried or sent to DLT
+<span class="fc" id="L69">            throw e;</span>
+<span class="fc" id="L70">        }</span>
+<span class="fc" id="L71">    }</span>
+
+    /** Extracts account fields from the event payload and delegates to the KYC application service to initiate verification. */
+    private void processAccountOpenedEvent(String eventId, Object event) {
+<span class="fc" id="L75">        log.info(&quot;Processing AccountOpenedEvent: {}&quot;, eventId);</span>
+
+        // Extract fields from Avro event or generic record
+        String accountId;
+        String customerId;
+        String customerName;
+        String email;
+
+<span class="pc bpc" id="L83" title="1 of 2 branches missed.">        if (event instanceof org.apache.avro.generic.GenericRecord genericRecord) {</span>
+<span class="nc" id="L84">            accountId = getString(genericRecord, &quot;accountId&quot;);</span>
+<span class="nc" id="L85">            customerId = getString(genericRecord, &quot;customerId&quot;);</span>
+<span class="nc" id="L86">            customerName = getString(genericRecord, &quot;customerName&quot;);</span>
+<span class="nc" id="L87">            email = getString(genericRecord, &quot;email&quot;);</span>
+<span class="pc bpc" id="L88" title="1 of 2 branches missed.">        } else if (event instanceof Map&lt;?, ?&gt; rawMap) {</span>
+            @SuppressWarnings(&quot;unchecked&quot;)
+<span class="fc" id="L90">            Map&lt;Object, Object&gt; map = (Map&lt;Object, Object&gt;) rawMap;</span>
+<span class="fc" id="L91">            accountId = String.valueOf(map.getOrDefault(&quot;accountId&quot;, eventId));</span>
+<span class="fc" id="L92">            customerId = String.valueOf(map.getOrDefault(&quot;customerId&quot;, &quot;UNKNOWN&quot;));</span>
+<span class="fc" id="L93">            customerName = String.valueOf(map.getOrDefault(&quot;customerName&quot;, &quot;Unknown Customer&quot;));</span>
+<span class="fc" id="L94">            email = String.valueOf(map.getOrDefault(&quot;email&quot;, &quot;&quot;));</span>
+<span class="fc" id="L95">        } else {</span>
+<span class="nc" id="L96">            log.warn(&quot;Unknown event type: {}, using eventId as accountId&quot;, event.getClass().getName());</span>
+<span class="nc" id="L97">            accountId = eventId;</span>
+<span class="nc" id="L98">            customerId = &quot;UNKNOWN&quot;;</span>
+<span class="nc" id="L99">            customerName = &quot;Unknown Customer&quot;;</span>
+<span class="nc" id="L100">            email = &quot;&quot;;</span>
+        }
+
+<span class="fc" id="L103">        KycRecord kycRecord = kycApplicationService.initiateKyc(accountId, customerId, customerName, email);</span>
+<span class="fc" id="L104">        log.info(&quot;KYC initiated with kycId: {} for accountId: {}&quot;, kycRecord.getKycId(), accountId);</span>
+
+        // Trigger async verification
+<span class="fc" id="L107">        kycApplicationService.performVerification(kycRecord.getKycId());</span>
+<span class="fc" id="L108">    }</span>
+
+    /** Retrieves a string field value from an Avro GenericRecord, returning an empty string if null. */
+    private String getString(org.apache.avro.generic.GenericRecord record, String field) {
+<span class="nc" id="L112">        Object value = record.get(field);</span>
+<span class="nc bnc" id="L113" title="All 2 branches missed.">        return value != null ? value.toString() : &quot;&quot;;</span>
+    }
+
+    /** Consumes messages from the Dead Letter Topic for the account-opened topic and logs them as errors. */
+    @KafkaListener(
+            topics = &quot;pulsepay.account.opened.DLT&quot;,
+            groupId = &quot;kyc-service-dlt-group&quot;
+    )
+    public void handleDlt(ConsumerRecord&lt;String, Object&gt; record) {
+<span class="fc" id="L122">        log.error(&quot;DLT message received for topic pulsepay.account.opened - key: {}, partition: {}, offset: {}&quot;,</span>
+<span class="fc" id="L123">                record.key(), record.partition(), record.offset());</span>
+<span class="fc" id="L124">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

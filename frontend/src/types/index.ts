@@ -55,6 +55,7 @@ export interface OtpVerifyRequest {
 export type AccountType = 'SAVINGS' | 'CHECKING' | 'CURRENT';
 export type AccountStatus =
   | 'PENDING'
+  | 'PENDING_KYC'
   | 'ACTIVE'
   | 'SUSPENDED'
   | 'CLOSED'
@@ -321,6 +322,20 @@ export interface PageResponse<T> {
   last: boolean;
 }
 
+export interface BulkTransferItem {
+  targetAccountId?: string;
+  targetAccountNumber?: string;
+  amount: number;
+  description?: string;
+}
+
+export interface BulkTransferRequest {
+  idempotencyKey: string;
+  sourceAccountId: string;
+  sourceAccountNumber: string;
+  items: BulkTransferItem[];
+}
+
 // User Profile Types (pulsepay-user-service)
 export interface UserProfileResponse {
   id: string;
@@ -356,4 +371,8 @@ export interface NotificationItem {
   read: boolean;
   createdAt: string;
   icon: string;
+  status?: 'PENDING' | 'SENT' | 'DELIVERED' | 'FAILED' | 'RETRYING';
+  channel?: 'EMAIL' | 'SMS' | 'PUSH';
+  retryCount?: number;
+  failureReason?: string;
 }

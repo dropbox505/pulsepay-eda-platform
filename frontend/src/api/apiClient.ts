@@ -5,6 +5,13 @@ import { resolveMock, delay } from './mockData';
 
 const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === 'true';
 
+function createCorrelationId(): string {
+  if ('randomUUID' in crypto) {
+    return crypto.randomUUID();
+  }
+  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
 const apiClient = axios.create({
   baseURL: '/api/v1',
   timeout: 30000,
@@ -17,6 +24,10 @@ const apiClient = axios.create({
 // Request interceptor: attach Bearer token + short-circuit with mock data
 apiClient.interceptors.request.use(
   async (config: InternalAxiosRequestConfig) => {
+    const correlationId = config.headers?.['X-Correlation-Id']
+      ?? createCorrelationId();
+    config.headers.set('X-Correlation-Id', correlationId);
+
     // Attach auth token
     const state = store.getState();
     const token = state.auth.token;
@@ -49,6 +60,10 @@ apiClient.interceptors.response.use(
   (error: AxiosError) => {
     if (error.response) {
       const status = error.response.status;
+      const body = error.response.data as
+        | { message?: string; error?: string; detail?: string }
+        | undefined;
+      const backendMessage = body?.message ?? body?.detail ?? body?.error;
 
       if (status === 401) {
         const wasAuthenticated = store.getState().auth.isAuthenticated;
@@ -63,6 +78,10 @@ apiClient.interceptors.response.use(
 
       if (status === 403) {
         return Promise.reject(new Error('You do not have permission to perform this action.'));
+      }
+
+      if (backendMessage) {
+        return Promise.reject(new Error(backendMessage));
       }
 
       if (status >= 500) {

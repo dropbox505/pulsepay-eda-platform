@@ -38,6 +38,12 @@ public class JwtTokenProvider {
     @Value("${jwt.issuer:banking-eda-platform}")
     private String jwtIssuer;
 
+    @Value("${jwt.audience:pulsepay-api}")
+    private String jwtAudience;
+
+    @Value("${jwt.clock-skew-seconds:30}")
+    private long jwtClockSkewSeconds;
+
     private SecretKey signingKey;
 
     /** Initializes the HMAC-SHA256 signing key from the configured JWT secret after bean construction. */
@@ -139,9 +145,16 @@ public class JwtTokenProvider {
 
     /** Parses and returns the JWT claims payload after verifying the token signature. */
     private Claims parseClaims(String token) {
-        return Jwts.parser()
+        io.jsonwebtoken.JwtParserBuilder parser = Jwts.parser()
                 .verifyWith(signingKey)
-                .build()
+                .clockSkewSeconds(jwtClockSkewSeconds);
+        if (jwtIssuer != null && !jwtIssuer.isBlank()) {
+            parser.requireIssuer(jwtIssuer);
+        }
+        if (jwtAudience != null && !jwtAudience.isBlank()) {
+            parser.requireAudience(jwtAudience);
+        }
+        return parser.build()
                 .parseSignedClaims(token)
                 .getPayload();
     }

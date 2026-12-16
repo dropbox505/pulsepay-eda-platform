@@ -75,8 +75,8 @@ kafka:
   topics:
     user-events: ${KAFKA_TOPIC_USER_EVENTS:user.events}
   sasl:
-    username: ${KAFKA_API_KEY:TO6AB2CRKUMRSM72}
-    password: ${KAFKA_API_SECRET:cfltIMdtENGc0yKcSt6TEfS99Y8S4DbfepgqJN6867sgo+5Urb6/Q7UhvRtlx1Xw}
+    username: ${KAFKA_API_KEY}
+    password: ${KAFKA_API_SECRET}
   producer:
     max-block-ms: 30000
     request-timeout-ms: 30000
@@ -87,3 +87,14 @@ kafka:
 app:
   password-reset:
     base-url: ${APP_BASE_URL:http://localhost:3000}
+
+logging:
+  file:
+    path: ${LOG_PATH:logs}
+  level:
+    root: INFO
+    com.pulsepay.user: ${APP_LOG_LEVEL:DEBUG}
+    org.springframework: WARN
+    org.hibernate: WARN
+    org.apache.kafka: INFO
+    org.springframework.kafka: INFO

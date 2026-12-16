@@ -2,10 +2,12 @@ package com.pulsepay.account.interfaces;
 
 import com.pulsepay.account.dto.AccountResponse;
 import com.pulsepay.account.dto.OpenAccountRequest;
+import com.pulsepay.account.dto.BalanceUpdateRequest;
 import com.pulsepay.account.entity.AccountStatus;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Inbound port defining the primary use-case operations available for bank account management.
@@ -29,4 +31,10 @@ public interface AccountUseCase {
 
     /** Returns the current monetary balance for the specified account. */
     BigDecimal getAccountBalance(String accountId);
+
+    /** Atomically debits an account using an idempotency key. */
+    void debitAccount(UUID accountId, UUID operationKey, BalanceUpdateRequest request);
+
+    /** Atomically credits an account using an idempotency key. */
+    void creditAccount(UUID accountId, UUID operationKey, BalanceUpdateRequest request);
 }

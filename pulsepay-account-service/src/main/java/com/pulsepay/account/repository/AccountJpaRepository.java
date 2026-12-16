@@ -3,6 +3,8 @@ package com.pulsepay.account.repository;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.data.jpa.repository.Lock;
+import jakarta.persistence.LockModeType;
 import org.springframework.stereotype.Repository;
 
 import com.pulsepay.account.entity.Account;
@@ -14,6 +16,10 @@ import java.util.UUID;
 
 @Repository
 public interface AccountJpaRepository extends JpaRepository<Account, UUID> {
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select a from Account a where a.id = :id")
+    Optional<Account> findByIdForUpdate(@Param("id") UUID id);
 
     Optional<Account> findByAccountId(String accountId);
 

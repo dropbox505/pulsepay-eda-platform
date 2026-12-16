@@ -5,7 +5,7 @@ spring:
     redis:
       host: localhost
       port: 6379
-      password: pulsepay_redis_secret
+      password: ${REDIS_PASSWORD}
       timeout: 3000ms
       lettuce:
         pool:
@@ -74,7 +74,7 @@ spring:
             maxAge: 3600
 
 jwt:
-  secret: ${JWT_SECRET:dGVzdC1kZXYtand0LXNlY3JldC1rZXktZm9yLWxvY2FsLWRldmVsb3BtZW50LW9ubHk=}
+  secret: ${JWT_SECRET}
   expiration: 86400000
 
 management:
@@ -95,15 +95,8 @@ management:
 eureka:
   client:
     service-url:
-      defaultZone: http://eurekauser:eurekapass@localhost:8761/eureka/
+      defaultZone: ${EUREKA_CLIENT_SERVICEURL_DEFAULTZONE}
     fetch-registry: true
     register-with-eureka: true
   instance:
     prefer-ip-address: true
-
-logging:
-  level:
-    org.springframework.cloud.gateway: DEBUG
-    org.springframework.cloud.gateway.route: TRACE
-    com.pulsepay: DEBUG
-    reactor.netty: DEBUG

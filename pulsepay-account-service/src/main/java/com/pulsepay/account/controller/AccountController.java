@@ -2,6 +2,7 @@ package com.pulsepay.account.controller;
 
 import com.pulsepay.account.dto.AccountResponse;
 import com.pulsepay.account.dto.OpenAccountRequest;
+import com.pulsepay.account.dto.BalanceUpdateRequest;
 import com.pulsepay.account.entity.AccountStatus;
 import com.pulsepay.account.interfaces.AccountUseCase;
 
@@ -23,6 +24,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * REST controller exposing the Account Management API for opening, querying, and updating bank accounts.
@@ -120,6 +122,26 @@ public class AccountController {
         log.debug("Getting balance for accountId: {}", accountId);
         BigDecimal balance = accountUseCase.getAccountBalance(accountId);
         return ResponseEntity.ok(new BalanceResponse(accountId, balance));
+    }
+
+    @PutMapping("/{accountId}/balance/debit")
+    @PreAuthorize("hasRole('ROLE_SERVICE') or hasRole('ROLE_ADMIN')")
+    public ResponseEntity<Void> debitAccount(
+            @PathVariable UUID accountId,
+            @RequestHeader("Idempotency-Key") UUID operationKey,
+            @Valid @RequestBody BalanceUpdateRequest request) {
+        accountUseCase.debitAccount(accountId, operationKey, request);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PutMapping("/{accountId}/balance/credit")
+    @PreAuthorize("hasRole('ROLE_SERVICE') or hasRole('ROLE_ADMIN')")
+    public ResponseEntity<Void> creditAccount(
+            @PathVariable UUID accountId,
+            @RequestHeader("Idempotency-Key") UUID operationKey,
+            @Valid @RequestBody BalanceUpdateRequest request) {
+        accountUseCase.creditAccount(accountId, operationKey, request);
+        return ResponseEntity.noContent().build();
     }
 
     @Operation(

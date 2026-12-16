@@ -75,3 +75,24 @@ export async function closeAccount(accountId: string): Promise<AccountResponse> 
   );
   return mapAccount(response.data);
 }
+
+export async function activateAccount(accountId: string): Promise<AccountResponse> {
+  const response = await apiClient.put<BackendAccountResponse>(
+    `/accounts/${accountId}/status`,
+    null,
+    { params: { status: 'ACTIVE' } }
+  );
+  return mapAccount(response.data);
+}
+
+export async function updateAccountStatus(
+  accountId: string,
+  status: 'ACTIVE' | 'SUSPENDED' | 'CLOSED'
+): Promise<AccountResponse> {
+  const response = await apiClient.put<BackendAccountResponse>(
+    `/accounts/${accountId}/status`,
+    null,
+    { params: { status } }
+  );
+  return mapAccount(response.data);
+}

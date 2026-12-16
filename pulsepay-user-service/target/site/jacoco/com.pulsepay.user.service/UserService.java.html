@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>UserService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">PulsePay User Service</a> &gt; <a href="index.source.html" class="el_package">com.pulsepay.user.service</a> &gt; <span class="el_source">UserService.java</span></div><h1>UserService.java</h1><pre class="source lang-java linenums">package com.pulsepay.user.service;
+
+import com.pulsepay.user.dto.request.ChangePasswordRequest;
+import com.pulsepay.user.dto.request.RegisterRequest;
+import com.pulsepay.user.dto.request.UpdateProfileRequest;
+import com.pulsepay.user.dto.response.UserProfileResponse;
+import com.pulsepay.user.entity.User;
+import com.pulsepay.user.enums.UserStatus;
+import com.pulsepay.user.event.UserRegisteredEvent;
+import com.pulsepay.user.exception.InvalidCredentialsException;
+import com.pulsepay.user.exception.UserAlreadyExistsException;
+import com.pulsepay.user.exception.UserNotFoundException;
+import com.pulsepay.user.repository.UserRepository;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+
+/**
+ * Service providing user registration, profile management, lookup, and password change business logic.
+ *
+ * @author hamaridi
+ * @date 11-12-2026
+ */
+<span class="fc" id="L29">@Slf4j</span>
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class UserService {
+
+	private final UserRepository userRepository;
+	private final PasswordEncoder passwordEncoder;
+	private final KafkaNotificationService kafkaNotificationService;
+
+	/** Registers a new user, encodes the password, persists the entity, and publishes a registration event. */
+	public User register(RegisterRequest req) {
+<span class="fc bfc" id="L41" title="All 2 branches covered.">		if (userRepository.existsByEmail(req.email())) {</span>
+<span class="fc" id="L42">			throw new UserAlreadyExistsException(&quot;Email already registered: &quot; + req.email());</span>
+		}
+<span class="fc bfc" id="L44" title="All 2 branches covered.">		if (userRepository.existsByPhoneNumber(req.phoneNumber())) {</span>
+<span class="fc" id="L45">			throw new UserAlreadyExistsException(&quot;Phone number already registered: &quot; + req.phoneNumber());</span>
+		}
+
+<span class="fc" id="L48">		User user = User.builder().firstName(req.firstName()).lastName(req.lastName()).email(req.email().toLowerCase())</span>
+<span class="fc" id="L49">				.phoneNumber(req.phoneNumber()).passwordHash(passwordEncoder.encode(req.password()))</span>
+<span class="fc" id="L50">				.status(UserStatus.PENDING_VERIFICATION).emailVerified(false).phoneVerified(false).build();</span>
+
+<span class="fc" id="L52">		user = userRepository.save(user);</span>
+<span class="fc" id="L53">		log.info(&quot;User registered: id={} email={}&quot;, user.getId(), user.getEmail());</span>
+
+<span class="fc" id="L55">		kafkaNotificationService.publishUserRegistered(UserRegisteredEvent.builder().userId(user.getId())</span>
+<span class="fc" id="L56">				.email(user.getEmail()).phoneNumber(user.getPhoneNumber()).fullName(user.getFullName())</span>
+<span class="fc" id="L57">				.registeredAt(Instant.now()).build());</span>
+
+<span class="fc" id="L59">		return user;</span>
+	}
+
+	/** Retrieves and returns the profile of the user identified by the given user ID. */
+	@Transactional(readOnly = true)
+	public UserProfileResponse getProfile(String userId) {
+<span class="fc" id="L65">		return UserProfileResponse.from(findById(userId));</span>
+	}
+
+	/** Updates the first and/or last name of the user and returns the updated profile response. */
+	public UserProfileResponse updateProfile(String userId, UpdateProfileRequest req) {
+<span class="fc" id="L70">		User user = findById(userId);</span>
+
+<span class="pc bpc" id="L72" title="1 of 4 branches missed.">		if (req.firstName() != null &amp;&amp; !req.firstName().isBlank()) {</span>
+<span class="fc" id="L73">			user.setFirstName(req.firstName());</span>
+		}
+<span class="pc bpc" id="L75" title="1 of 4 branches missed.">		if (req.lastName() != null &amp;&amp; !req.lastName().isBlank()) {</span>
+<span class="fc" id="L76">			user.setLastName(req.lastName());</span>
+		}
+
+<span class="fc" id="L79">		user = userRepository.save(user);</span>
+<span class="fc" id="L80">		log.info(&quot;Profile updated for userId={}&quot;, userId);</span>
+<span class="fc" id="L81">		return UserProfileResponse.from(user);</span>
+	}
+
+	/** Finds a user by their unique ID or throws UserNotFoundException if not found. */
+	public User findById(String userId) {
+<span class="fc" id="L86">		return userRepository.findById(userId)</span>
+<span class="fc" id="L87">				.orElseThrow(() -&gt; new UserNotFoundException(&quot;User not found: &quot; + userId));</span>
+	}
+
+	/** Finds a user by their email address (case-insensitive) or throws UserNotFoundException if not found. */
+	public User findByEmail(String email) {
+<span class="fc" id="L92">		return userRepository.findByEmail(email.toLowerCase())</span>
+<span class="fc" id="L93">				.orElseThrow(() -&gt; new UserNotFoundException(&quot;No account found for email: &quot; + email));</span>
+	}
+
+	/** Finds a user by their phone number or throws UserNotFoundException if not found. */
+	public User findByPhoneNumber(String phone) {
+<span class="fc" id="L98">		return userRepository.findByPhoneNumber(phone)</span>
+<span class="fc" id="L99">				.orElseThrow(() -&gt; new UserNotFoundException(&quot;No account found for phone: &quot; + phone));</span>
+	}
+
+	/** Verifies the current password and updates it to the new password after confirming the two match. */
+	public void changePassword(String userId, ChangePasswordRequest req) {
+<span class="nc bnc" id="L104" title="All 2 branches missed.">		if (!req.newPassword().equals(req.confirmPassword())) {</span>
+<span class="nc" id="L105">			throw new InvalidCredentialsException(&quot;New password and confirmation do not match&quot;);</span>
+		}
+<span class="nc" id="L107">		User user = findById(userId);</span>
+<span class="nc bnc" id="L108" title="All 2 branches missed.">		if (!passwordEncoder.matches(req.currentPassword(), user.getPasswordHash())) {</span>
+<span class="nc" id="L109">			throw new InvalidCredentialsException(&quot;Current password is incorrect&quot;);</span>
+		}
+<span class="nc" id="L111">		user.setPasswordHash(passwordEncoder.encode(req.newPassword()));</span>
+<span class="nc" id="L112">		userRepository.save(user);</span>
+<span class="nc" id="L113">		log.info(&quot;Password changed for userId={}&quot;, userId);</span>
+<span class="nc" id="L114">	}</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

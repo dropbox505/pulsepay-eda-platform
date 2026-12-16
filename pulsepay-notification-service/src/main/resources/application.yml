@@ -78,7 +78,7 @@ management:
         include: health,info,metrics,prometheus
   endpoint:
     health:
-      show-details: always
+      show-details: when_authorized
 
 springdoc:
   api-docs:
@@ -87,8 +87,14 @@ springdoc:
     path: /swagger-ui.html
 
 logging:
+  file:
+    path: ${LOG_PATH:logs}
   level:
-    com.pulsepay.notification: DEBUG
+    root: INFO
+    com.pulsepay.notification: ${APP_LOG_LEVEL:DEBUG}
+    org.springframework: WARN
+    org.hibernate: WARN
+    org.apache.kafka: INFO
     org.springframework.kafka: INFO
 
 kafka:

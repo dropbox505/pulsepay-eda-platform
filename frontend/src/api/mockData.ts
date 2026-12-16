@@ -203,6 +203,38 @@ export function resolveMock(url: string, method: string): [unknown, number] | nu
     totalElements: 4, totalPages: 1, number: 0, size: 20, first: true, last: true,
   }, 180];
 
+  if (m === 'post' && p === '/transactions/bulk') return [{
+    data: [
+      {
+        id: 'TXN-BULK-001',
+        referenceNumber: 'REF-BULK-001',
+        sourceAccountId: 'PP-SAV-4821',
+        sourceAccountNumber: 'PPSA00004821',
+        amount: 1000,
+        currency: 'INR',
+        type: 'TRANSFER',
+        status: 'COMPLETED',
+        createdAt: new Date().toISOString(),
+        initiatedAt: new Date().toISOString(),
+      },
+    ],
+  }, 250];
+
+  if (m === 'post' && p === '/transactions') return [{
+    data: {
+      id: 'TXN-DEMO-001',
+      referenceNumber: 'REF-DEMO-001',
+      sourceAccountId: 'PP-SAV-4821',
+      sourceAccountNumber: 'PPSA00004821',
+      amount: 100,
+      currency: 'INR',
+      type: 'TRANSFER',
+      status: 'COMPLETED',
+      createdAt: new Date().toISOString(),
+      initiatedAt: new Date().toISOString(),
+    },
+  }, 250];
+
   return null;
 }
 

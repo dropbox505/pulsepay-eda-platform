@@ -1,0 +1,410 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>NotificationEventConsumer.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Notification Service</a> &gt; <a href="index.source.html" class="el_package">com.pulsepay.notification.kafka.consumer</a> &gt; <span class="el_source">NotificationEventConsumer.java</span></div><h1>NotificationEventConsumer.java</h1><pre class="source lang-java linenums">package com.pulsepay.notification.kafka.consumer;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.pulsepay.notification.entity.NotificationRecord;
+import com.pulsepay.notification.entity.NotificationStatus;
+import com.pulsepay.notification.entity.NotificationType;
+import com.pulsepay.notification.events.AccountOpenedEvent;
+import com.pulsepay.notification.events.FraudCheckedEvent;
+import com.pulsepay.notification.events.KycCompletedEvent;
+import com.pulsepay.notification.events.NotificationRequestedEvent;
+import com.pulsepay.notification.service.EmailTemplateService;
+import com.pulsepay.notification.service.NotificationApplicationService;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.kafka.annotation.KafkaListener;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * Kafka consumer that listens on account and notification topics and dispatches email/SMS notifications accordingly.
+ *
+ * @author hamaridi
+ * @date 11-12-2026
+ */
+<span class="fc" id="L31">@Slf4j</span>
+@Component
+@RequiredArgsConstructor
+public class NotificationEventConsumer {
+
+    private static final String IDEMPOTENCY_KEY_PREFIX = &quot;notif:processed:&quot;;
+    private static final long IDEMPOTENCY_TTL_HOURS = 24L;
+
+    private final NotificationApplicationService notificationApplicationService;
+    private final StringRedisTemplate redisTemplate;
+    private final EmailTemplateService emailTemplateService;
+    private final ObjectMapper objectMapper;
+
+    /** Consumes AccountOpenedEvent from Kafka and dispatches welcome email and SMS to the new customer. */
+    @Transactional
+    @KafkaListener(
+            topics = &quot;pulsepay.account.opened&quot;,
+            groupId = &quot;notification-service-group&quot;,
+            containerFactory = &quot;kafkaListenerContainerFactory&quot;
+    )
+    public void consumeAccountOpened(ConsumerRecord&lt;String, Object&gt; record) {
+        try {
+<span class="fc" id="L53">            AccountOpenedEvent event = objectMapper.convertValue(record.value(), AccountOpenedEvent.class);</span>
+<span class="fc bfc" id="L54" title="All 2 branches covered.">            if (event == null) {</span>
+<span class="fc" id="L55">                log.warn(&quot;Received null AccountOpenedEvent, skipping&quot;);</span>
+<span class="fc" id="L56">                return;</span>
+            }
+
+<span class="fc" id="L59">            log.info(&quot;Received AccountOpenedEvent: eventId={}, accountId={}, customerId={}&quot;,</span>
+<span class="fc" id="L60">                    event.getEventId(), event.getAccountId(), event.getCustomerId());</span>
+
+            // Idempotency check
+<span class="fc" id="L63">            String idempotencyKey = IDEMPOTENCY_KEY_PREFIX + event.getEventId();</span>
+<span class="fc" id="L64">            Boolean alreadyProcessed = redisTemplate.hasKey(idempotencyKey);</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">            if (Boolean.TRUE.equals(alreadyProcessed)) {</span>
+<span class="fc" id="L66">                log.info(&quot;Event {} already processed, skipping&quot;, event.getEventId());</span>
+<span class="fc" id="L67">                return;</span>
+            }
+
+            // Build welcome email body
+<span class="fc" id="L71">            String emailBody = emailTemplateService.buildAccountWelcomeEmail(</span>
+<span class="fc" id="L72">                    event.getCustomerName(), event.getAccountNumber());</span>
+
+            // Create EMAIL notification record
+<span class="fc" id="L75">            NotificationRecord emailRecord = NotificationRecord.builder()</span>
+<span class="fc" id="L76">                    .notificationId(java.util.UUID.randomUUID().toString())</span>
+<span class="fc" id="L77">                    .accountId(event.getAccountId())</span>
+<span class="fc" id="L78">                    .customerId(event.getCustomerId())</span>
+<span class="fc" id="L79">                    .notificationType(NotificationType.EMAIL)</span>
+<span class="fc" id="L80">                    .subject(&quot;Welcome to PulsePay!&quot;)</span>
+<span class="fc" id="L81">                    .message(emailBody)</span>
+<span class="fc" id="L82">                    .recipient(event.getCustomerId() + &quot;@bank.com&quot;)</span>
+<span class="fc" id="L83">                    .status(NotificationStatus.PENDING)</span>
+<span class="fc" id="L84">                    .build();</span>
+
+            // Create SMS notification record
+<span class="fc" id="L87">            String smsMessage = String.format(</span>
+                    &quot;Welcome %s! Your account %s has been initiated. OTP verification required.&quot;,
+<span class="fc" id="L89">                    event.getCustomerName(), event.getAccountNumber());</span>
+
+<span class="fc" id="L91">            NotificationRecord smsRecord = NotificationRecord.builder()</span>
+<span class="fc" id="L92">                    .notificationId(java.util.UUID.randomUUID().toString())</span>
+<span class="fc" id="L93">                    .accountId(event.getAccountId())</span>
+<span class="fc" id="L94">                    .customerId(event.getCustomerId())</span>
+<span class="fc" id="L95">                    .notificationType(NotificationType.SMS)</span>
+<span class="fc" id="L96">                    .subject(&quot;Account Opened&quot;)</span>
+<span class="fc" id="L97">                    .message(smsMessage)</span>
+<span class="fc" id="L98">                    .recipient(event.getCustomerId())</span>
+<span class="fc" id="L99">                    .status(NotificationStatus.PENDING)</span>
+<span class="fc" id="L100">                    .build();</span>
+
+            // Send email
+<span class="fc" id="L103">            notificationApplicationService.sendEmail(</span>
+<span class="fc" id="L104">                    emailRecord.getRecipient(),</span>
+<span class="fc" id="L105">                    emailRecord.getSubject(),</span>
+<span class="fc" id="L106">                    emailRecord.getMessage()</span>
+            );
+<span class="fc" id="L108">            emailRecord.setStatus(NotificationStatus.SENT);</span>
+<span class="fc" id="L109">            emailRecord.setSentAt(LocalDateTime.now());</span>
+
+            // Send SMS
+<span class="fc" id="L112">            notificationApplicationService.sendSms(</span>
+<span class="fc" id="L113">                    smsRecord.getRecipient(),</span>
+<span class="fc" id="L114">                    smsRecord.getMessage()</span>
+            );
+<span class="fc" id="L116">            smsRecord.setStatus(NotificationStatus.SENT);</span>
+<span class="fc" id="L117">            smsRecord.setSentAt(LocalDateTime.now());</span>
+
+            // Save both records
+<span class="fc" id="L120">            notificationApplicationService.saveNotificationRecord(emailRecord);</span>
+<span class="fc" id="L121">            notificationApplicationService.saveNotificationRecord(smsRecord);</span>
+
+            // Mark event as processed in Redis
+<span class="fc" id="L124">            redisTemplate.opsForValue().set(idempotencyKey, &quot;processed&quot;,</span>
+                    IDEMPOTENCY_TTL_HOURS, TimeUnit.HOURS);
+
+<span class="fc" id="L127">            log.info(&quot;Successfully processed AccountOpenedEvent for accountId={}&quot;, event.getAccountId());</span>
+
+<span class="nc" id="L129">        } catch (Exception e) {</span>
+<span class="nc" id="L130">            log.error(&quot;Error processing AccountOpenedEvent from topic={}, partition={}, offset={}: {}&quot;,</span>
+<span class="nc" id="L131">                    record.topic(), record.partition(), record.offset(), e.getMessage(), e);</span>
+<span class="fc" id="L132">        }</span>
+<span class="fc" id="L133">    }</span>
+
+    /** Consumes KycCompletedEvent from Kafka and dispatches KYC approval or rejection notifications via email and SMS. */
+    @Transactional
+    @KafkaListener(
+            topics = &quot;pulsepay.account.kyc.completed&quot;,
+            groupId = &quot;notification-service-group&quot;,
+            containerFactory = &quot;kafkaListenerContainerFactory&quot;
+    )
+    public void consumeKycCompleted(ConsumerRecord&lt;String, Object&gt; record) {
+        try {
+<span class="fc" id="L144">            KycCompletedEvent event = objectMapper.convertValue(record.value(), KycCompletedEvent.class);</span>
+<span class="pc bpc" id="L145" title="1 of 2 branches missed.">            if (event == null) {</span>
+<span class="nc" id="L146">                log.warn(&quot;Received null KycCompletedEvent, skipping&quot;);</span>
+<span class="nc" id="L147">                return;</span>
+            }
+
+<span class="fc" id="L150">            log.info(&quot;Received KycCompletedEvent: eventId={}, accountId={}, kycStatus={}&quot;,</span>
+<span class="fc" id="L151">                    event.getEventId(), event.getAccountId(), event.getKycStatus());</span>
+
+            // Idempotency check
+<span class="fc" id="L154">            String idempotencyKey = IDEMPOTENCY_KEY_PREFIX + event.getEventId();</span>
+<span class="fc" id="L155">            Boolean alreadyProcessed = redisTemplate.hasKey(idempotencyKey);</span>
+<span class="pc bpc" id="L156" title="1 of 2 branches missed.">            if (Boolean.TRUE.equals(alreadyProcessed)) {</span>
+<span class="nc" id="L157">                log.info(&quot;Event {} already processed, skipping&quot;, event.getEventId());</span>
+<span class="nc" id="L158">                return;</span>
+            }
+
+            String emailSubject;
+            String emailBody;
+            String smsMessage;
+
+<span class="fc bfc" id="L165" title="All 2 branches covered.">            if (&quot;APPROVED&quot;.equalsIgnoreCase(event.getKycStatus())) {</span>
+<span class="fc" id="L166">                emailSubject = &quot;KYC Verification Successful - Account Activated&quot;;</span>
+<span class="fc" id="L167">                emailBody = emailTemplateService.buildKycApprovedEmail(event.getCustomerName());</span>
+<span class="fc" id="L168">                smsMessage = String.format(</span>
+                        &quot;Dear %s, your KYC verification is successful. Account activated!&quot;,
+<span class="fc" id="L170">                        event.getCustomerName());</span>
+            } else {
+<span class="fc" id="L172">                emailSubject = &quot;KYC Verification Failed&quot;;</span>
+<span class="pc bpc" id="L173" title="1 of 2 branches missed.">                String reason = event.getRejectionReason() != null</span>
+<span class="fc" id="L174">                        ? event.getRejectionReason()</span>
+<span class="pc" id="L175">                        : &quot;Documents did not meet requirements&quot;;</span>
+<span class="fc" id="L176">                emailBody = emailTemplateService.buildKycRejectedEmail(</span>
+<span class="fc" id="L177">                        event.getCustomerName(), reason);</span>
+<span class="fc" id="L178">                smsMessage = String.format(</span>
+                        &quot;Dear %s, KYC verification failed. Reason: %s. Please contact support.&quot;,
+<span class="fc" id="L180">                        event.getCustomerName(), reason);</span>
+            }
+
+            // Create and save email record
+<span class="fc" id="L184">            NotificationRecord emailRecord = NotificationRecord.builder()</span>
+<span class="fc" id="L185">                    .notificationId(java.util.UUID.randomUUID().toString())</span>
+<span class="fc" id="L186">                    .accountId(event.getAccountId())</span>
+<span class="fc" id="L187">                    .customerId(event.getCustomerId())</span>
+<span class="fc" id="L188">                    .notificationType(NotificationType.EMAIL)</span>
+<span class="fc" id="L189">                    .subject(emailSubject)</span>
+<span class="fc" id="L190">                    .message(emailBody)</span>
+<span class="fc" id="L191">                    .recipient(event.getCustomerId() + &quot;@bank.com&quot;)</span>
+<span class="fc" id="L192">                    .status(NotificationStatus.PENDING)</span>
+<span class="fc" id="L193">                    .build();</span>
+
+<span class="fc" id="L195">            NotificationRecord smsRecord = NotificationRecord.builder()</span>
+<span class="fc" id="L196">                    .notificationId(java.util.UUID.randomUUID().toString())</span>
+<span class="fc" id="L197">                    .accountId(event.getAccountId())</span>
+<span class="fc" id="L198">                    .customerId(event.getCustomerId())</span>
+<span class="fc" id="L199">                    .notificationType(NotificationType.SMS)</span>
+<span class="fc" id="L200">                    .subject(&quot;KYC Status Update&quot;)</span>
+<span class="fc" id="L201">                    .message(smsMessage)</span>
+<span class="fc" id="L202">                    .recipient(event.getCustomerId())</span>
+<span class="fc" id="L203">                    .status(NotificationStatus.PENDING)</span>
+<span class="fc" id="L204">                    .build();</span>
+
+<span class="fc" id="L206">            notificationApplicationService.sendEmail(</span>
+<span class="fc" id="L207">                    emailRecord.getRecipient(),</span>
+<span class="fc" id="L208">                    emailRecord.getSubject(),</span>
+<span class="fc" id="L209">                    emailRecord.getMessage());</span>
+<span class="fc" id="L210">            emailRecord.setStatus(NotificationStatus.SENT);</span>
+<span class="fc" id="L211">            emailRecord.setSentAt(LocalDateTime.now());</span>
+
+<span class="fc" id="L213">            notificationApplicationService.sendSms(</span>
+<span class="fc" id="L214">                    smsRecord.getRecipient(),</span>
+<span class="fc" id="L215">                    smsRecord.getMessage());</span>
+<span class="fc" id="L216">            smsRecord.setStatus(NotificationStatus.SENT);</span>
+<span class="fc" id="L217">            smsRecord.setSentAt(LocalDateTime.now());</span>
+
+<span class="fc" id="L219">            notificationApplicationService.saveNotificationRecord(emailRecord);</span>
+<span class="fc" id="L220">            notificationApplicationService.saveNotificationRecord(smsRecord);</span>
+
+<span class="fc" id="L222">            redisTemplate.opsForValue().set(idempotencyKey, &quot;processed&quot;,</span>
+                    IDEMPOTENCY_TTL_HOURS, TimeUnit.HOURS);
+
+<span class="fc" id="L225">            log.info(&quot;Successfully processed KycCompletedEvent for accountId={}, status={}&quot;,</span>
+<span class="fc" id="L226">                    event.getAccountId(), event.getKycStatus());</span>
+
+<span class="nc" id="L228">        } catch (Exception e) {</span>
+<span class="nc" id="L229">            log.error(&quot;Error processing KycCompletedEvent from topic={}, partition={}, offset={}: {}&quot;,</span>
+<span class="nc" id="L230">                    record.topic(), record.partition(), record.offset(), e.getMessage(), e);</span>
+<span class="fc" id="L231">        }</span>
+<span class="fc" id="L232">    }</span>
+
+    /** Consumes FraudCheckedEvent from Kafka and sends urgent fraud-alert email and SMS when fraudulent activity is detected. */
+    @Transactional
+    @KafkaListener(
+            topics = &quot;pulsepay.account.fraud.checked&quot;,
+            groupId = &quot;notification-service-group&quot;,
+            containerFactory = &quot;kafkaListenerContainerFactory&quot;
+    )
+    public void consumeFraudChecked(ConsumerRecord&lt;String, Object&gt; record) {
+        try {
+<span class="fc" id="L243">            FraudCheckedEvent event = objectMapper.convertValue(record.value(), FraudCheckedEvent.class);</span>
+<span class="pc bpc" id="L244" title="1 of 2 branches missed.">            if (event == null) {</span>
+<span class="nc" id="L245">                log.warn(&quot;Received null FraudCheckedEvent, skipping&quot;);</span>
+<span class="nc" id="L246">                return;</span>
+            }
+
+<span class="fc" id="L249">            log.info(&quot;Received FraudCheckedEvent: eventId={}, accountId={}, fraudStatus={}&quot;,</span>
+<span class="fc" id="L250">                    event.getEventId(), event.getAccountId(), event.getFraudStatus());</span>
+
+            // Idempotency check
+<span class="fc" id="L253">            String idempotencyKey = IDEMPOTENCY_KEY_PREFIX + event.getEventId();</span>
+<span class="fc" id="L254">            Boolean alreadyProcessed = redisTemplate.hasKey(idempotencyKey);</span>
+<span class="pc bpc" id="L255" title="1 of 2 branches missed.">            if (Boolean.TRUE.equals(alreadyProcessed)) {</span>
+<span class="nc" id="L256">                log.info(&quot;Event {} already processed, skipping&quot;, event.getEventId());</span>
+<span class="nc" id="L257">                return;</span>
+            }
+
+<span class="fc bfc" id="L260" title="All 2 branches covered.">            if (&quot;FRAUDULENT&quot;.equalsIgnoreCase(event.getFraudStatus())) {</span>
+<span class="fc" id="L261">                String emailBody = emailTemplateService.buildFraudAlertEmail(</span>
+<span class="fc" id="L262">                        event.getCustomerId(), event.getAccountId());</span>
+
+<span class="fc" id="L264">                NotificationRecord emailRecord = NotificationRecord.builder()</span>
+<span class="fc" id="L265">                        .notificationId(java.util.UUID.randomUUID().toString())</span>
+<span class="fc" id="L266">                        .accountId(event.getAccountId())</span>
+<span class="fc" id="L267">                        .customerId(event.getCustomerId())</span>
+<span class="fc" id="L268">                        .notificationType(NotificationType.EMAIL)</span>
+<span class="fc" id="L269">                        .subject(&quot;URGENT: Account Flagged for Suspicious Activity&quot;)</span>
+<span class="fc" id="L270">                        .message(emailBody)</span>
+<span class="fc" id="L271">                        .recipient(event.getCustomerId() + &quot;@bank.com&quot;)</span>
+<span class="fc" id="L272">                        .status(NotificationStatus.PENDING)</span>
+<span class="fc" id="L273">                        .build();</span>
+
+<span class="fc" id="L275">                String smsMessage = String.format(</span>
+                        &quot;URGENT: Your account %s has been flagged for suspicious activity. &quot; +
+                                &quot;Please contact our fraud team immediately.&quot;,
+<span class="fc" id="L278">                        event.getAccountId());</span>
+
+<span class="fc" id="L280">                NotificationRecord smsRecord = NotificationRecord.builder()</span>
+<span class="fc" id="L281">                        .notificationId(java.util.UUID.randomUUID().toString())</span>
+<span class="fc" id="L282">                        .accountId(event.getAccountId())</span>
+<span class="fc" id="L283">                        .customerId(event.getCustomerId())</span>
+<span class="fc" id="L284">                        .notificationType(NotificationType.SMS)</span>
+<span class="fc" id="L285">                        .subject(&quot;Fraud Alert&quot;)</span>
+<span class="fc" id="L286">                        .message(smsMessage)</span>
+<span class="fc" id="L287">                        .recipient(event.getCustomerId())</span>
+<span class="fc" id="L288">                        .status(NotificationStatus.PENDING)</span>
+<span class="fc" id="L289">                        .build();</span>
+
+<span class="fc" id="L291">                notificationApplicationService.sendEmail(</span>
+<span class="fc" id="L292">                        emailRecord.getRecipient(),</span>
+<span class="fc" id="L293">                        emailRecord.getSubject(),</span>
+<span class="fc" id="L294">                        emailRecord.getMessage());</span>
+<span class="fc" id="L295">                emailRecord.setStatus(NotificationStatus.SENT);</span>
+<span class="fc" id="L296">                emailRecord.setSentAt(LocalDateTime.now());</span>
+
+<span class="fc" id="L298">                notificationApplicationService.sendSms(</span>
+<span class="fc" id="L299">                        smsRecord.getRecipient(),</span>
+<span class="fc" id="L300">                        smsRecord.getMessage());</span>
+<span class="fc" id="L301">                smsRecord.setStatus(NotificationStatus.SENT);</span>
+<span class="fc" id="L302">                smsRecord.setSentAt(LocalDateTime.now());</span>
+
+<span class="fc" id="L304">                notificationApplicationService.saveNotificationRecord(emailRecord);</span>
+<span class="fc" id="L305">                notificationApplicationService.saveNotificationRecord(smsRecord);</span>
+
+<span class="fc" id="L307">                log.warn(&quot;Fraud alert notifications sent for accountId={}, fraudScore={}&quot;,</span>
+<span class="fc" id="L308">                        event.getAccountId(), event.getFraudScore());</span>
+<span class="fc" id="L309">            } else {</span>
+<span class="fc" id="L310">                log.info(&quot;Account {} passed fraud check with status={}, score={}&quot;,</span>
+<span class="fc" id="L311">                        event.getAccountId(), event.getFraudStatus(), event.getFraudScore());</span>
+            }
+
+<span class="fc" id="L314">            redisTemplate.opsForValue().set(idempotencyKey, &quot;processed&quot;,</span>
+                    IDEMPOTENCY_TTL_HOURS, TimeUnit.HOURS);
+
+<span class="nc" id="L317">        } catch (Exception e) {</span>
+<span class="nc" id="L318">            log.error(&quot;Error processing FraudCheckedEvent from topic={}, partition={}, offset={}: {}&quot;,</span>
+<span class="nc" id="L319">                    record.topic(), record.partition(), record.offset(), e.getMessage(), e);</span>
+<span class="fc" id="L320">        }</span>
+<span class="fc" id="L321">    }</span>
+
+    /** Consumes NotificationRequestedEvent from Kafka and dispatches the requested notification via the appropriate channel. */
+    @Transactional
+    @KafkaListener(
+            topics = &quot;pulsepay.notification.requested&quot;,
+            groupId = &quot;notification-service-group&quot;,
+            containerFactory = &quot;kafkaListenerContainerFactory&quot;
+    )
+    public void consumeNotificationRequested(ConsumerRecord&lt;String, Object&gt; record) {
+        try {
+<span class="fc" id="L332">            NotificationRequestedEvent event = objectMapper.convertValue(record.value(), NotificationRequestedEvent.class);</span>
+<span class="pc bpc" id="L333" title="1 of 2 branches missed.">            if (event == null) {</span>
+<span class="nc" id="L334">                log.warn(&quot;Received null NotificationRequestedEvent, skipping&quot;);</span>
+<span class="nc" id="L335">                return;</span>
+            }
+
+<span class="fc" id="L338">            log.info(&quot;Received NotificationRequestedEvent: eventId={}, type={}, accountId={}&quot;,</span>
+<span class="fc" id="L339">                    event.getEventId(), event.getNotificationType(), event.getAccountId());</span>
+
+            // Idempotency check
+<span class="fc" id="L342">            String idempotencyKey = IDEMPOTENCY_KEY_PREFIX + event.getEventId();</span>
+<span class="fc" id="L343">            Boolean alreadyProcessed = redisTemplate.hasKey(idempotencyKey);</span>
+<span class="pc bpc" id="L344" title="1 of 2 branches missed.">            if (Boolean.TRUE.equals(alreadyProcessed)) {</span>
+<span class="nc" id="L345">                log.info(&quot;Event {} already processed, skipping&quot;, event.getEventId());</span>
+<span class="nc" id="L346">                return;</span>
+            }
+
+            NotificationType notificationType;
+            try {
+<span class="fc" id="L351">                notificationType = NotificationType.valueOf(event.getNotificationType().toUpperCase());</span>
+<span class="fc" id="L352">            } catch (IllegalArgumentException e) {</span>
+<span class="fc" id="L353">                log.warn(&quot;Unknown notification type: {}, defaulting to EMAIL&quot;, event.getNotificationType());</span>
+<span class="fc" id="L354">                notificationType = NotificationType.EMAIL;</span>
+<span class="fc" id="L355">            }</span>
+
+<span class="fc" id="L357">            NotificationRecord notificationRecord = NotificationRecord.builder()</span>
+<span class="fc" id="L358">                    .notificationId(java.util.UUID.randomUUID().toString())</span>
+<span class="fc" id="L359">                    .accountId(event.getAccountId())</span>
+<span class="fc" id="L360">                    .customerId(event.getCustomerId())</span>
+<span class="fc" id="L361">                    .notificationType(notificationType)</span>
+<span class="fc" id="L362">                    .subject(event.getSubject())</span>
+<span class="fc" id="L363">                    .message(event.getMessage())</span>
+<span class="fc" id="L364">                    .recipient(event.getRecipient())</span>
+<span class="fc" id="L365">                    .status(NotificationStatus.PENDING)</span>
+<span class="fc" id="L366">                    .build();</span>
+
+<span class="pc bpc" id="L368" title="2 of 4 branches missed.">            switch (notificationType) {</span>
+                case EMAIL -&gt; {
+<span class="fc" id="L370">                    String htmlBody = emailTemplateService.buildGenericEmail(</span>
+<span class="fc" id="L371">                            event.getSubject(), event.getMessage());</span>
+<span class="fc" id="L372">                    notificationApplicationService.sendEmail(</span>
+<span class="fc" id="L373">                            event.getRecipient(), event.getSubject(), htmlBody);</span>
+<span class="fc" id="L374">                    notificationRecord.setStatus(NotificationStatus.SENT);</span>
+<span class="fc" id="L375">                    notificationRecord.setSentAt(LocalDateTime.now());</span>
+<span class="fc" id="L376">                }</span>
+                case SMS -&gt; {
+<span class="fc" id="L378">                    notificationApplicationService.sendSms(</span>
+<span class="fc" id="L379">                            event.getRecipient(), event.getMessage());</span>
+<span class="fc" id="L380">                    notificationRecord.setStatus(NotificationStatus.SENT);</span>
+<span class="fc" id="L381">                    notificationRecord.setSentAt(LocalDateTime.now());</span>
+<span class="fc" id="L382">                }</span>
+                case PUSH -&gt; {
+<span class="nc" id="L384">                    log.info(&quot;PUSH notification requested for recipient={}, message={}&quot;,</span>
+<span class="nc" id="L385">                            event.getRecipient(), event.getMessage());</span>
+<span class="nc" id="L386">                    notificationRecord.setStatus(NotificationStatus.SENT);</span>
+<span class="nc" id="L387">                    notificationRecord.setSentAt(LocalDateTime.now());</span>
+<span class="nc" id="L388">                }</span>
+                default -&gt; {
+<span class="nc" id="L390">                    log.warn(&quot;Unhandled notification type: {}&quot;, notificationType);</span>
+<span class="nc" id="L391">                    notificationRecord.setStatus(NotificationStatus.FAILED);</span>
+<span class="nc" id="L392">                    notificationRecord.setFailureReason(&quot;Unsupported notification type: &quot; + notificationType);</span>
+                }
+            }
+
+<span class="fc" id="L396">            notificationApplicationService.saveNotificationRecord(notificationRecord);</span>
+
+<span class="fc" id="L398">            redisTemplate.opsForValue().set(idempotencyKey, &quot;processed&quot;,</span>
+                    IDEMPOTENCY_TTL_HOURS, TimeUnit.HOURS);
+
+<span class="fc" id="L401">            log.info(&quot;Successfully processed NotificationRequestedEvent for accountId={}, type={}&quot;,</span>
+<span class="fc" id="L402">                    event.getAccountId(), event.getNotificationType());</span>
+
+<span class="nc" id="L404">        } catch (Exception e) {</span>
+<span class="nc" id="L405">            log.error(&quot;Error processing NotificationRequestedEvent from topic={}, partition={}, offset={}: {}&quot;,</span>
+<span class="nc" id="L406">                    record.topic(), record.partition(), record.offset(), e.getMessage(), e);</span>
+<span class="fc" id="L407">        }</span>
+<span class="fc" id="L408">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

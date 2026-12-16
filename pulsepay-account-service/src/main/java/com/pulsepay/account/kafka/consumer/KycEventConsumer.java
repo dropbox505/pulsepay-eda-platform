@@ -7,6 +7,8 @@ import com.pulsepay.account.interfaces.AccountRepository;
 import com.pulsepay.account.interfaces.CachePort;
 import com.pulsepay.account.kafka.config.KafkaTopics;
 import com.pulsepay.account.saga.AccountOpeningSaga;
+import com.pulsepay.account.entity.ProcessedEvent;
+import com.pulsepay.account.repository.ProcessedEventRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -15,6 +17,8 @@ import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.support.Acknowledgment;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
 
 @Component
 @RequiredArgsConstructor
@@ -25,6 +29,7 @@ public class KycEventConsumer {
     private final AccountOpeningSaga accountOpeningSaga;
     private final CachePort cachePort;
     private final ObjectMapper objectMapper;
+    private final ProcessedEventRepository processedEventRepository;
 
     @KafkaListener(
         topics = KafkaTopics.ACCOUNT_KYC_COMPLETED,
@@ -39,7 +44,8 @@ public class KycEventConsumer {
 
         try {
             // Idempotency check
-            if (cachePort.isEventProcessed(eventId)) {
+            if (processedEventRepository.findByConsumerAndEventId(
+                    "account-kyc-consumer", eventId).isPresent()) {
                 log.info("KYC event already processed: {}", eventId);
                 acknowledgment.acknowledge();
                 return;
@@ -49,8 +55,11 @@ public class KycEventConsumer {
 
             processKycEvent(event);
 
-            // Mark event as processed for idempotency
-            cachePort.markEventProcessed(eventId);
+            processedEventRepository.save(ProcessedEvent.builder()
+                    .consumer("account-kyc-consumer")
+                    .eventId(eventId)
+                    .processedAt(LocalDateTime.now())
+                    .build());
             acknowledgment.acknowledge();
 
             log.info("KYC event processed successfully for accountId: {}", event.getAccountId());

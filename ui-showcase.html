@@ -55,6 +55,16 @@
   /* Iframe mockup wrapper — scales 1440×810 iframe to fit container */
   .iframe-wrap{width:100%;position:relative;overflow:hidden;background:#f5f5f5}
   .iframe-wrap iframe{position:absolute;top:0;left:0;width:1440px;height:810px;border:none;transform-origin:top left;pointer-events:none}
+  .bulk-preview{aspect-ratio:16/9;background:#f4f6f9;padding:clamp(12px,3vw,30px);color:#1c2033;font-family:'Segoe UI',system-ui,sans-serif;overflow:hidden}
+  .bulk-preview-card{height:100%;background:#fff;border:1px solid #e8ebf0;border-radius:12px;padding:clamp(12px,2.4vw,24px);display:flex;flex-direction:column;gap:clamp(8px,1.5vw,16px);box-shadow:0 3px 12px rgba(28,32,51,.06)}
+  .bulk-preview-title{font-size:clamp(15px,2vw,24px);font-weight:700;color:#1a237e}
+  .bulk-preview-subtitle{font-size:clamp(9px,1vw,13px);color:#667085;margin-top:3px}
+  .bulk-preview-field{border:1px solid #dfe3eb;border-radius:7px;padding:clamp(6px,1vw,11px);font-size:clamp(8px,.95vw,12px);color:#667085}
+  .bulk-preview-table{width:100%;border-collapse:collapse;font-size:clamp(7px,.9vw,11px)}
+  .bulk-preview-table th,.bulk-preview-table td{text-align:left;border-bottom:1px solid #edf0f4;padding:clamp(5px,.9vw,10px) clamp(3px,.6vw,7px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bulk-preview-table th{color:#667085;font-weight:600}
+  .bulk-preview-actions{display:flex;justify-content:space-between;align-items:center;margin-top:auto;font-size:clamp(8px,.9vw,11px);color:#667085}
+  .bulk-preview-button{border:0;border-radius:7px;padding:clamp(7px,1vw,11px) clamp(9px,1.5vw,16px);background:#1a237e;color:#fff;font-size:inherit;font-weight:600}
 
   /* Page meta */
   .page-meta{margin-bottom:16px}
@@ -145,7 +155,7 @@
       </div>
     </div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-      <div class="badge badge-green">✓ 19 Screens</div>
+      <div class="badge badge-green">✓ 20 Screens</div>
       <div class="badge badge-blue">9 Microservices</div>
       <div class="badge badge-purple">32 Kafka Topics</div>
       <div class="badge badge-yellow">✦ PDF Receipts</div>
@@ -172,6 +182,7 @@
     <div class="nav-sep"></div>
     <button class="nav-btn nav-new" onclick="show('txn-history',this)">Transactions</button>
     <button class="nav-btn nav-new" onclick="show('txn-new',this)">Send Money</button>
+    <button class="nav-btn nav-new" onclick="show('bulk-transfer',this)">Bulk Transfer</button>
     <button class="nav-btn nav-new" onclick="show('txn-detail',this)">Txn Detail</button>
     <div class="nav-sep"></div>
     <button class="nav-btn" onclick="show('pdf-receipt',this)" style="color:var(--yellow)">📄 PDF Receipt</button>
@@ -182,6 +193,29 @@
     <button class="nav-btn nav-new" onclick="show('reset-password',this)">🔑 Reset PW</button>
     <button class="nav-btn nav-new" onclick="show('notifications',this)">🔔 Notifications</button>
   </div>
+
+  <template id="bulk-transfer-preview-template">
+    <div class="bulk-preview">
+      <div class="bulk-preview-card">
+        <div>
+          <div class="bulk-preview-title">Bulk Transfer</div>
+          <div class="bulk-preview-subtitle">Submit multiple account transfers in one request</div>
+        </div>
+        <div class="bulk-preview-field">Source Account &nbsp; •••• 4821 &nbsp; · &nbsp; SAVINGS · INR 85,240.50</div>
+        <table class="bulk-preview-table">
+          <thead><tr><th>Recipient Account ID</th><th>Display Number</th><th>Amount</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td>acct-7f2c…</td><td>•••• 1108</td><td>₹5,000</td><td>Rent</td></tr>
+            <tr><td>acct-9a31…</td><td>•••• 2046</td><td>₹2,500</td><td>Utilities</td></tr>
+          </tbody>
+        </table>
+        <div class="bulk-preview-actions">
+          <span>＋ Add Recipient</span>
+          <button type="button" class="bulk-preview-button">Submit Bulk Transfer</button>
+        </div>
+      </div>
+    </div>
+  </template>
 
   <!-- ══ ALL PAGES GALLERY ══ -->
   <div class="page active" id="page-all">
@@ -282,6 +316,14 @@
           <div class="iframe-wrap"><iframe src="ui-screenshots/txn-new-mock.html" title="Send Money"></iframe></div>
         </div>
         <div class="gallery-label"><span>Send Money — 3-step form</span><div class="badge badge-orange" style="font-size:11px">New</div></div>
+      </div>
+
+      <div class="gallery-item gallery-new" onclick="openLight(18)">
+        <div class="screen-frame">
+          <div class="screen-bar"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div><div class="url-bar">localhost:5173/transactions/bulk</div></div>
+          <div class="bulk-preview-mount"></div>
+        </div>
+        <div class="gallery-label"><span>Bulk Transfer — multiple recipients</span><div class="badge badge-orange" style="font-size:11px">New</div></div>
       </div>
 
       <div class="gallery-item gallery-new" onclick="openLight(11)">
@@ -599,11 +641,12 @@
   <div class="page" id="page-account-detail">
     <div class="page-meta">
       <h2>Account Detail</h2>
-      <p>Balance hero banner (₹1,85,240.50), account info grid with createdAt/updatedAt/customer fields, KYC status sidebar showing 5-step progress and Risk Score 25 LOW, Transaction History, View KYC / Audit Trail action buttons.</p>
+      <p>Balance hero banner, account info grid, KYC status and risk score, transaction history shortcut, and quick actions for sending money, KYC, and audit history. Admins can suspend an active account or close an account with an irreversible-action confirmation; transfers are disabled unless the account is active.</p>
       <div class="meta-tags">
         <span class="badge badge-green">GET /api/v1/accounts/{id}</span>
         <span class="badge badge-green">GET /api/v1/accounts/{id}/balance</span>
         <span class="badge badge-green">GET /api/v1/kyc/{id}/status</span>
+        <span class="badge badge-yellow">Admin lifecycle actions: ACTIVE · SUSPENDED · CLOSED</span>
       </div>
     </div>
     <div class="screen-frame">
@@ -666,13 +709,13 @@
   <div class="page" id="page-txn-history">
     <div class="page-meta">
       <h2>Transaction History ✦ New</h2>
-      <p>Paginated transaction list for a selected account. Filter by status (chips: All · Completed · Failed · Pending · Reversed), transaction type dropdown, and date range pickers. Amount column is green for credits (DEPOSIT, INTEREST_CREDIT, incoming TRANSFER) and red for debits. Clicking any row navigates to Transaction Detail.</p>
+      <p>Paginated transaction list for a selected account with status chips and transaction-type filter. Amounts are colored by credit/debit direction; selecting a row opens transaction details. Export the currently filtered results as a PDF statement.</p>
       <div class="meta-tags">
         <span class="badge badge-orange">✦ New — Transaction Service</span>
         <span class="badge badge-green">GET /api/v1/transactions/account/{accountId}?page=0&amp;size=20</span>
         <span class="badge badge-blue">MUI Table + Pagination</span>
-        <span class="badge badge-blue">Status chips: green · red · orange · purple</span>
-        <span class="badge badge-blue">TanStack Query — paginated cache</span>
+        <span class="badge badge-blue">Status + type filters · Export PDF</span>
+        <span class="badge badge-blue">TanStack Query — 15s stale time</span>
       </div>
     </div>
     <div class="screen-frame">
@@ -685,12 +728,12 @@
   <div class="page" id="page-txn-new">
     <div class="page-meta">
       <h2>Send Money — 3-Step Wizard ✦ New</h2>
-      <p>Multi-step transaction form with React Hook Form + Zod validation. Step 1 shows visual type-selector cards (Transfer, Deposit, Withdrawal, Bill Payment) then account/amount/description fields. Step 2 shows a full review summary before confirming. Step 3 shows success with the auto-generated reference number, or failure with a retry button.</p>
+      <p>Multi-step transaction form with React Hook Form + Zod validation. Choose among transfers, deposits, withdrawals, bill or loan payments, and interest credits; select an active source account and enter the amount and description. Transfers require the recipient account ID (the account number is optional display information). Review before submission, then view the reference or retry after a failure.</p>
       <div class="meta-tags">
         <span class="badge badge-orange">✦ New — Transaction Service</span>
         <span class="badge badge-green">POST /api/v1/transactions</span>
-        <span class="badge badge-blue">idempotencyKey = crypto.randomUUID()</span>
-        <span class="badge badge-blue">useMutation — React Query</span>
+        <span class="badge badge-blue">Idempotency key per submission</span>
+        <span class="badge badge-blue">Active source account required</span>
         <span class="badge badge-yellow">Amount max: ₹10,00,000</span>
         <span class="badge badge-purple">On success → /transactions/{id}</span>
       </div>
@@ -703,14 +746,34 @@
       <h3>Zod Validation Schema</h3>
       <div class="info-code">
         <span style="color:var(--blue)">const</span> schema = z.object({<br/>
-        &nbsp;&nbsp;type: z.enum([<span style="color:var(--green)">'TRANSFER','DEPOSIT','WITHDRAWAL','BILL_PAYMENT','LOAN_PAYMENT'</span>]),<br/>
-        &nbsp;&nbsp;sourceAccountId: z.string().uuid(),<br/>
+        &nbsp;&nbsp;type: z.enum([<span style="color:var(--green)">'TRANSFER','DEPOSIT','WITHDRAWAL','BILL_PAYMENT','LOAN_PAYMENT','INTEREST_CREDIT'</span>]),<br/>
+        &nbsp;&nbsp;sourceAccountId: z.string().min(<span style="color:var(--yellow)">1</span>),<br/>
+        &nbsp;&nbsp;targetAccountId: z.string().optional(), <span style="color:var(--muted)">// required when type is TRANSFER</span><br/>
         &nbsp;&nbsp;amount: z.number().positive().max(<span style="color:var(--yellow)">1_000_000</span>),<br/>
         &nbsp;&nbsp;currency: z.string().default(<span style="color:var(--green)">'INR'</span>),<br/>
         &nbsp;&nbsp;description: z.string().optional(),<br/>
-        &nbsp;&nbsp;channel: z.enum([<span style="color:var(--green)">'WEB','MOBILE_APP','API'</span>]).default(<span style="color:var(--green)">'WEB'</span>),<br/>
+        &nbsp;&nbsp;channel: z.enum([<span style="color:var(--green)">'MOBILE_APP','WEB','API','BRANCH','ATM'</span>]).default(<span style="color:var(--green)">'WEB'</span>),<br/>
         });
       </div>
+    </div>
+  </div>
+
+  <!-- ══ BULK TRANSFER ══ -->
+  <div class="page" id="page-bulk-transfer">
+    <div class="page-meta">
+      <h2>Bulk Transfer ✦ New</h2>
+      <p>Submit multiple transfers from one active source account in a single request. Add recipient account IDs, amounts, and optional descriptions; successful responses are shown as per-transfer references and statuses. The request carries an idempotency key.</p>
+      <div class="meta-tags">
+        <span class="badge badge-orange">✦ New — Transaction Service</span>
+        <span class="badge badge-green">POST /api/v1/transactions/bulk</span>
+        <span class="badge badge-blue">Source account must be ACTIVE</span>
+        <span class="badge badge-blue">Per-recipient transaction results</span>
+        <span class="badge badge-purple">Route: /transactions/bulk</span>
+      </div>
+    </div>
+    <div class="screen-frame">
+      <div class="screen-bar"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div><div class="url-bar">localhost:5173/transactions/bulk</div></div>
+      <div class="bulk-preview-mount"></div>
     </div>
   </div>
 
@@ -895,14 +958,14 @@
   <div class="page" id="page-notifications">
     <div class="page-meta">
       <h2>Notifications ✦ New</h2>
-      <p>Full notification inbox with All / Unread filter chips. Unread items are highlighted with a left border and darker background; clicking them marks as read via <code style="background:#21262d;padding:2px 6px;border-radius:4px;font-size:12px">useMutation</code>. "Mark All Read" button clears all. Each notification shows a type-colored avatar icon (transaction, KYC, security, fraud, system), title, message, relative timestamp, and type badge. A <code style="background:#21262d;padding:2px 6px;border-radius:4px;font-size:12px">NotificationBell</code> in the AppBar shows a live unread badge and a 5-notification popover preview.</p>
+      <p>Inbox with All / Unread filters, unread highlighting, delivery status, retry count, and a Retry action for failed notifications. The app-bar bell shows the latest items and unread badge. The notification service exposes delivery state, not read state; read markers are client-side only because there is no backend read-state endpoint.</p>
       <div class="meta-tags">
         <span class="badge badge-orange">✦ New — pulsepay-notification-service</span>
-        <span class="badge badge-green">GET /api/v1/notifications</span>
-        <span class="badge badge-green">POST /api/v1/notifications/{id}/read</span>
-        <span class="badge badge-blue">5 notification types: TXN · KYC · SECURITY · FRAUD · SYSTEM</span>
-        <span class="badge badge-blue">NotificationBell — refetchInterval 5min</span>
-        <span class="badge badge-purple">TanStack Query — optimistic invalidation</span>
+        <span class="badge badge-green">GET /api/v1/notifications/{accountId}</span>
+        <span class="badge badge-green">POST /api/v1/notifications/retry/{id}</span>
+        <span class="badge badge-blue">Delivery status · retry count · failure reason</span>
+        <span class="badge badge-blue">NotificationBell — refetch every 5min</span>
+        <span class="badge badge-yellow">Read state is local only</span>
       </div>
     </div>
     <div class="screen-frame">
@@ -964,7 +1027,11 @@ const SCREENS = [
   { type:'iframe', src:'ui-screenshots/forgot-password-mock.html', label:'Forgot Password' },
   { type:'iframe', src:'ui-screenshots/reset-password-mock.html', label:'Reset Password' },
   { type:'iframe', src:'ui-screenshots/notifications-mock.html', label:'Notifications' },
+  { type:'bulk', label:'Bulk Transfer', icon:'↗' },
 ];
+document.querySelectorAll('.bulk-preview-mount').forEach(mount => {
+  mount.appendChild(document.getElementById('bulk-transfer-preview-template').content.cloneNode(true));
+});
 let currentIdx = 0;
 
 function show(id, el) {
@@ -992,6 +1059,9 @@ function renderLightboxContent(idx) {
           <iframe src="${s.src}" class="lb-iframe" style="width:1440px;height:810px;border:none;transform-origin:top left;pointer-events:none"></iframe>
         </div>
       </div>`;
+  } else if (s.type === 'bulk') {
+    const preview = document.getElementById('bulk-transfer-preview-template').content.cloneNode(true);
+    content.replaceChildren(preview);
   } else {
     content.innerHTML = `
       <div class="lightbox-placeholder">

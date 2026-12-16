@@ -163,7 +163,7 @@ class TransactionServiceImplTest {
         assertThat(result.getStatus()).isEqualTo(TransactionStatus.COMPLETED);
         verify(idempotencyService).getExistingTransaction(idempotencyKey);
         verify(idempotencyService).store(eq(idempotencyKey), any(UUID.class));
-        verify(accountServiceClient).debitAccount(eq(sourceAccountId), any(BalanceUpdateRequest.class));
+        verify(accountServiceClient).debitAccount(eq(sourceAccountId), any(UUID.class), any(BalanceUpdateRequest.class));
         verify(transactionRepository, atLeastOnce()).save(any(Transaction.class));
     }
 
@@ -188,8 +188,8 @@ class TransactionServiceImplTest {
         service.initiateTransaction(request);
 
         // then
-        verify(accountServiceClient).creditAccount(eq(sourceAccountId), any(BalanceUpdateRequest.class));
-        verify(accountServiceClient, never()).debitAccount(any(), any());
+        verify(accountServiceClient).creditAccount(eq(sourceAccountId), any(UUID.class), any(BalanceUpdateRequest.class));
+        verify(accountServiceClient, never()).debitAccount(any(), any(), any());
     }
 
     @Test
@@ -208,8 +208,8 @@ class TransactionServiceImplTest {
         // then
         assertThat(result).isEqualTo(baseResponse);
         verify(transactionRepository, never()).save(any());
-        verify(accountServiceClient, never()).debitAccount(any(), any());
-        verify(accountServiceClient, never()).creditAccount(any(), any());
+        verify(accountServiceClient, never()).debitAccount(any(), any(), any());
+        verify(accountServiceClient, never()).creditAccount(any(), any(), any());
     }
 
     @Test
@@ -252,8 +252,8 @@ class TransactionServiceImplTest {
 
         // then
         assertThat(result.getStatus()).isEqualTo(TransactionStatus.PENDING);
-        verify(accountServiceClient, never()).debitAccount(any(), any());
-        verify(accountServiceClient, never()).creditAccount(any(), any());
+        verify(accountServiceClient, never()).debitAccount(any(), any(), any());
+        verify(accountServiceClient, never()).creditAccount(any(), any(), any());
     }
 
     @Test
@@ -278,7 +278,7 @@ class TransactionServiceImplTest {
             return t;
         });
         doThrow(new RuntimeException("Account service unavailable"))
-                .when(accountServiceClient).debitAccount(any(), any());
+                .when(accountServiceClient).debitAccount(any(), any(), any());
         when(transactionMapper.toResponse(any(Transaction.class))).thenReturn(failedResponse);
 
         // when
@@ -383,7 +383,7 @@ class TransactionServiceImplTest {
 
         // then
         assertThat(result.getStatus()).isEqualTo(TransactionStatus.REVERSED);
-        verify(accountServiceClient).creditAccount(eq(sourceAccountId), any(BalanceUpdateRequest.class));
+        verify(accountServiceClient).creditAccount(eq(sourceAccountId), any(UUID.class), any(BalanceUpdateRequest.class));
         verify(transactionRepository).save(any(Transaction.class));
     }
 
@@ -436,8 +436,8 @@ class TransactionServiceImplTest {
         service.reverseTransaction(txId, "Reversal");
 
         // then
-        verify(accountServiceClient).debitAccount(eq(sourceAccountId), any(BalanceUpdateRequest.class));
-        verify(accountServiceClient, never()).creditAccount(any(), any());
+        verify(accountServiceClient).debitAccount(eq(sourceAccountId), any(UUID.class), any(BalanceUpdateRequest.class));
+        verify(accountServiceClient, never()).creditAccount(any(), any(), any());
     }
 
     @Test
@@ -467,8 +467,8 @@ class TransactionServiceImplTest {
         service.processScheduledTransactions();
 
         // then
-        verify(accountServiceClient, never()).debitAccount(any(), any());
-        verify(accountServiceClient, never()).creditAccount(any(), any());
+        verify(accountServiceClient, never()).debitAccount(any(), any(), any());
+        verify(accountServiceClient, never()).creditAccount(any(), any(), any());
     }
 
     @Test
@@ -496,7 +496,7 @@ class TransactionServiceImplTest {
         service.processScheduledTransactions();
 
         // then
-        verify(accountServiceClient).debitAccount(eq(sourceAccountId), any(BalanceUpdateRequest.class));
+        verify(accountServiceClient).debitAccount(eq(sourceAccountId), any(UUID.class), any(BalanceUpdateRequest.class));
     }
 
     // ======================================================
@@ -559,8 +559,8 @@ class TransactionServiceImplTest {
         service.initiateTransaction(request);
 
         // then
-        verify(accountServiceClient).debitAccount(eq(sourceAccountId), any(BalanceUpdateRequest.class));
-        verify(accountServiceClient).creditAccount(eq(targetAccountId), any(BalanceUpdateRequest.class));
+        verify(accountServiceClient).debitAccount(eq(sourceAccountId), any(UUID.class), any(BalanceUpdateRequest.class));
+        verify(accountServiceClient).creditAccount(eq(targetAccountId), any(UUID.class), any(BalanceUpdateRequest.class));
     }
 
     // ======================================================
@@ -630,13 +630,13 @@ class TransactionServiceImplTest {
 
         // first tx fails, second proceeds normally
         doThrow(new RuntimeException("Service temporarily down"))
-                .when(accountServiceClient).debitAccount(eq(sourceAccountId), any());
+                .when(accountServiceClient).debitAccount(eq(sourceAccountId), any(UUID.class), any());
 
         // when - must not throw even if one tx fails
         service.processScheduledTransactions();
 
         // then - both transactions were attempted
-        verify(accountServiceClient, times(2)).debitAccount(any(), any());
+        verify(accountServiceClient, times(2)).debitAccount(any(), any(), any());
     }
 
     // ======================================================

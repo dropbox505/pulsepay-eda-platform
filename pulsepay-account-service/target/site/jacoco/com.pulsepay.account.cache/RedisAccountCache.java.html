@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RedisAccountCache.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Account Service</a> &gt; <a href="index.source.html" class="el_package">com.pulsepay.account.cache</a> &gt; <span class="el_source">RedisAccountCache.java</span></div><h1>RedisAccountCache.java</h1><pre class="source lang-java linenums">package com.pulsepay.account.cache;
+
+import com.pulsepay.account.dto.AccountResponse;
+import com.pulsepay.account.interfaces.CachePort;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.stereotype.Component;
+
+import java.time.Duration;
+import java.util.Optional;
+
+@Component
+@RequiredArgsConstructor
+<span class="nc" id="L17">@Slf4j</span>
+public class RedisAccountCache implements CachePort {
+
+    private static final String ACCOUNT_CACHE_PREFIX = &quot;account:&quot;;
+    private static final String EVENT_PROCESSED_PREFIX = &quot;event:processed:&quot;;
+    private static final long ACCOUNT_CACHE_TTL_SECONDS = 3600L;    // 1 hour
+    private static final long EVENT_IDEMPOTENCY_TTL_SECONDS = 86400L; // 24 hours
+
+    private final StringRedisTemplate redisTemplate;
+    private final ObjectMapper objectMapper;
+
+    @Override
+    public void cacheAccount(String accountId, AccountResponse account) {
+        try {
+<span class="nc" id="L31">            String key = ACCOUNT_CACHE_PREFIX + accountId;</span>
+<span class="nc" id="L32">            String value = objectMapper.writeValueAsString(account);</span>
+<span class="nc" id="L33">            redisTemplate.opsForValue().set(key, value, Duration.ofSeconds(ACCOUNT_CACHE_TTL_SECONDS));</span>
+<span class="nc" id="L34">            log.debug(&quot;Account cached with key: {}&quot;, key);</span>
+<span class="nc" id="L35">        } catch (JsonProcessingException e) {</span>
+<span class="nc" id="L36">            log.error(&quot;Failed to serialize account for cache: {}&quot;, accountId, e);</span>
+<span class="nc" id="L37">        }</span>
+<span class="nc" id="L38">    }</span>
+
+    @Override
+    public Optional&lt;AccountResponse&gt; getAccountFromCache(String accountId) {
+        try {
+<span class="nc" id="L43">            String key = ACCOUNT_CACHE_PREFIX + accountId;</span>
+<span class="nc" id="L44">            String value = redisTemplate.opsForValue().get(key);</span>
+<span class="nc bnc" id="L45" title="All 2 branches missed.">            if (value != null) {</span>
+<span class="nc" id="L46">                AccountResponse account = objectMapper.readValue(value, AccountResponse.class);</span>
+<span class="nc" id="L47">                log.debug(&quot;Cache hit for account: {}&quot;, accountId);</span>
+<span class="nc" id="L48">                return Optional.of(account);</span>
+            }
+<span class="nc" id="L50">        } catch (JsonProcessingException e) {</span>
+<span class="nc" id="L51">            log.error(&quot;Failed to deserialize account from cache: {}&quot;, accountId, e);</span>
+            // Evict corrupted cache entry
+<span class="nc" id="L53">            evictAccount(accountId);</span>
+<span class="nc" id="L54">        }</span>
+<span class="nc" id="L55">        return Optional.empty();</span>
+    }
+
+    @Override
+    public void evictAccount(String accountId) {
+<span class="nc" id="L60">        String key = ACCOUNT_CACHE_PREFIX + accountId;</span>
+<span class="nc" id="L61">        Boolean deleted = redisTemplate.delete(key);</span>
+<span class="nc" id="L62">        log.debug(&quot;Cache eviction for account: {}. Deleted: {}&quot;, accountId, deleted);</span>
+<span class="nc" id="L63">    }</span>
+
+    @Override
+    public boolean isEventProcessed(String eventId) {
+<span class="nc" id="L67">        String key = EVENT_PROCESSED_PREFIX + eventId;</span>
+<span class="nc" id="L68">        Boolean exists = redisTemplate.hasKey(key);</span>
+<span class="nc" id="L69">        return Boolean.TRUE.equals(exists);</span>
+    }
+
+    @Override
+    public void markEventProcessed(String eventId) {
+<span class="nc" id="L74">        String key = EVENT_PROCESSED_PREFIX + eventId;</span>
+<span class="nc" id="L75">        redisTemplate.opsForValue().set(key, &quot;1&quot;, Duration.ofSeconds(EVENT_IDEMPOTENCY_TTL_SECONDS));</span>
+<span class="nc" id="L76">        log.debug(&quot;Event marked as processed: {}&quot;, eventId);</span>
+<span class="nc" id="L77">    }</span>
+
+    @Override
+    public void put(String key, String value, long ttlSeconds) {
+<span class="nc" id="L81">        redisTemplate.opsForValue().set(key, value, Duration.ofSeconds(ttlSeconds));</span>
+<span class="nc" id="L82">    }</span>
+
+    @Override
+    public Optional&lt;String&gt; get(String key) {
+<span class="nc" id="L86">        return Optional.ofNullable(redisTemplate.opsForValue().get(key));</span>
+    }
+
+    @Override
+    public void delete(String key) {
+<span class="nc" id="L91">        redisTemplate.delete(key);</span>
+<span class="nc" id="L92">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

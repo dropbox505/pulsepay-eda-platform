@@ -39,6 +39,11 @@ public class OutboxPersistenceAdapter implements OutboxRepository {
     }
 
     @Override
+    public List<OutboxEvent> findPendingEventsForUpdate(int maxRetries) {
+        return jpaRepository.findPendingEventsForUpdate(maxRetries);
+    }
+
+    @Override
     public void updateStatus(UUID id, OutboxStatus status) {
         jpaRepository.updateStatus(id, status);
     }

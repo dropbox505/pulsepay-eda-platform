@@ -96,9 +96,10 @@ public class RateLimitingFilter implements GlobalFilter, Ordered {
                     return chain.filter(exchange);
                 })
                 .onErrorResume(ex -> {
-                    // If Redis is unavailable, degrade gracefully and allow the request
-                    log.error("Redis rate limiting error (allowing request): {}", ex.getMessage());
-                    return chain.filter(exchange);
+                    log.error("Redis rate limiting unavailable: {}", ex.getMessage());
+                    exchange.getResponse().setStatusCode(HttpStatus.SERVICE_UNAVAILABLE);
+                    exchange.getResponse().getHeaders().set("Retry-After", "5");
+                    return exchange.getResponse().setComplete();
                 });
     }
 

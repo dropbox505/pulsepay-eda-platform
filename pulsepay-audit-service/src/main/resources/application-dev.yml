@@ -2,7 +2,7 @@ spring:
   datasource:
     url: jdbc:postgresql://idempotencey-huge-front.sage.cloud.layerbase.dev:5432/pulsepay_audit_db
     username: postgres
-    password: 8tVc1vSvQxMETD5Qd9L86QzE
+    password: ${DB_PASSWORD}
     hikari:
       maximum-pool-size: 3
       minimum-idle: 1
@@ -27,8 +27,8 @@ spring:
       sasl.mechanism: PLAIN
       security.protocol: SASL_SSL
     sasl:
-      username: ${KAFKA_API_KEY:TO6AB2CRKUMRSM72}
-      password: ${KAFKA_API_SECRET:cfltIMdtENGc0yKcSt6TEfS99Y8S4DbfepgqJN6867sgo+5Urb6/Q7UhvRtlx1Xw}
+      username: ${KAFKA_API_KEY}
+      password: ${KAFKA_API_SECRET}
     producer:
       max-block-ms: 10000
       request-timeout-ms: 30000
@@ -40,12 +40,12 @@ spring:
     redis:
       host: localhost
       port: 6379
-      password: pulsepay_redis_secret
+      password: ${REDIS_PASSWORD}
 
 eureka:
   client:
     service-url:
-      defaultZone: http://eurekauser:eurekapass@localhost:8761/eureka/
+      defaultZone: ${EUREKA_CLIENT_SERVICEURL_DEFAULTZONE}
 
 management:
 #  tracing:
@@ -61,9 +61,3 @@ management:
   endpoint:
     health:
       show-details: always
-
-logging:
-  level:
-    com.pulsepay.audit: DEBUG
-    org.hibernate.SQL: DEBUG
-    org.hibernate.orm.jdbc.bind: TRACE

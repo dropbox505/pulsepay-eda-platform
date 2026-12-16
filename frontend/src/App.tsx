@@ -21,6 +21,7 @@ const AnalyticsPage = lazy(() => import('./pages/AnalyticsPage'));
 const AuditTrailPage = lazy(() => import('./pages/AuditTrailPage'));
 const TransactionHistoryPage = lazy(() => import('./pages/TransactionHistoryPage'));
 const NewTransactionPage = lazy(() => import('./pages/NewTransactionPage'));
+const BulkTransferPage = lazy(() => import('./pages/BulkTransferPage'));
 const TransactionDetailPage = lazy(() => import('./pages/TransactionDetailPage'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage'));
 const SecuritySettingsPage = lazy(() => import('./pages/SecuritySettingsPage'));
@@ -125,6 +126,14 @@ function AppRoutes() {
           element={
             <ProtectedRoute>
               <NewTransactionPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/transactions/bulk"
+          element={
+            <ProtectedRoute>
+              <BulkTransferPage />
             </ProtectedRoute>
           }
         />

@@ -1,6 +1,8 @@
 package com.pulsepay.fraud.kafka.consumer;
 
 import com.pulsepay.fraud.entity.FraudRecord;
+import com.pulsepay.fraud.entity.ProcessedEvent;
+import com.pulsepay.fraud.repository.ProcessedEventRepository;
 import com.pulsepay.fraud.service.FraudApplicationService;
 
 import lombok.RequiredArgsConstructor;
@@ -14,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.util.Map;
+import java.time.LocalDateTime;
 
 /**
  * Kafka consumer that listens for AccountOpened events and triggers fraud evaluation with idempotency protection via Redis.
@@ -28,6 +31,7 @@ public class AccountOpenedConsumer {
 
     private final FraudApplicationService fraudApplicationService;
     private final RedisTemplate<String, String> redisTemplate;
+    private final ProcessedEventRepository processedEventRepository;
 
     private static final String IDEMPOTENCY_KEY_PREFIX = "fraud:processed:event:";
     private static final Duration IDEMPOTENCY_TTL = Duration.ofHours(24);
@@ -46,10 +50,8 @@ public class AccountOpenedConsumer {
                 eventId, record.partition(), record.offset());
 
         try {
-            String idempotencyKey = IDEMPOTENCY_KEY_PREFIX + eventId;
-            Boolean alreadyProcessed = redisTemplate.hasKey(idempotencyKey);
-
-            if (Boolean.TRUE.equals(alreadyProcessed)) {
+            if (processedEventRepository.findByConsumerAndEventId(
+                    "fraud-account-opened-consumer", eventId).isPresent()) {
                 log.warn("Event {} already processed by fraud service, skipping", eventId);
                 acknowledgment.acknowledge();
                 return;
@@ -58,7 +60,11 @@ public class AccountOpenedConsumer {
             Object eventValue = record.value();
             processFraudEvaluation(eventId, eventValue);
 
-            redisTemplate.opsForValue().set(idempotencyKey, "processed", IDEMPOTENCY_TTL);
+            processedEventRepository.save(ProcessedEvent.builder()
+                    .consumer("fraud-account-opened-consumer")
+                    .eventId(eventId)
+                    .processedAt(LocalDateTime.now())
+                    .build());
             acknowledgment.acknowledge();
 
         } catch (Exception e) {

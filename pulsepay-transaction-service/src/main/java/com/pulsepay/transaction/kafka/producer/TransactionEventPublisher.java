@@ -11,6 +11,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
 
+import java.util.concurrent.TimeUnit;
+
 /**
  * Kafka event publisher responsible for serializing and sending transaction lifecycle events to Kafka topics.
  *
@@ -52,12 +54,12 @@ public class TransactionEventPublisher {
 
     /** Publishes a pre-serialized raw JSON payload to the specified Kafka topic using the given key. */
     public void publishRaw(String topic, String key, String payload) {
-        kafkaTemplate.send(topic, key, payload)
-                .thenAccept(r -> log.debug("Published raw event key={} to topic={}", key, topic))
-                .exceptionally(ex -> {
-                    log.error("Failed to publish raw event to {}: {}", topic, ex.getMessage());
-                    return null;
-                });
+        try {
+            kafkaTemplate.send(topic, key, payload).get(30, TimeUnit.SECONDS);
+            log.debug("Published raw event key={} to topic={}", key, topic);
+        } catch (Exception ex) {
+            throw new RuntimeException("Failed to publish raw event to " + topic, ex);
+        }
     }
 
     /** Serializes the given event object to JSON and sends it to the specified Kafka topic. */

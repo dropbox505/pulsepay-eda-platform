@@ -152,12 +152,9 @@ class JwtAuthenticationFilterTest {
     // -------------------------------------------------------------------------
 
     @Test
-    void filter_redisError_failOpen_chainProceeds() {
+    void filter_redisError_failClosed_serviceUnavailable() {
         when(jwtTokenProvider.validateToken("valid-token")).thenReturn(true);
         when(jwtTokenProvider.extractJti("valid-token")).thenReturn("jti-002");
-        when(jwtTokenProvider.extractUserId("valid-token")).thenReturn("user-2");
-        when(jwtTokenProvider.extractUsername("valid-token")).thenReturn("bob");
-        when(jwtTokenProvider.extractRoles("valid-token")).thenReturn(List.of("USER"));
         when(redisTemplate.hasKey(anyString()))
                 .thenReturn(Mono.error(new RuntimeException("Redis connection refused")));
 
@@ -166,13 +163,12 @@ class JwtAuthenticationFilterTest {
                 .build();
         MockServerWebExchange exchange = MockServerWebExchange.from(request);
         WebFilterChain chain = mock(WebFilterChain.class);
-        when(chain.filter(any())).thenReturn(Mono.empty());
 
-        // onErrorResume should catch the Redis error and proceed
         StepVerifier.create(filter.filter(exchange, chain))
                 .verifyComplete();
 
-        verify(chain).filter(any());
+        assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        verify(chain, never()).filter(any());
     }
 
     // -------------------------------------------------------------------------

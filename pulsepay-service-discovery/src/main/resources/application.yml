@@ -17,7 +17,7 @@ spring:
   security:
     user:
       name: ${EUREKA_USER:eurekauser}
-      password: ${EUREKA_PASSWORD:eurekapass}
+      password: ${EUREKA_PASSWORD}
 
 eureka:
   instance:
@@ -49,16 +49,22 @@ management:
         include: health,info,metrics,env
   endpoint:
     health:
-      show-details: always
+      show-details: when_authorized
   health:
     livenessstate:
       enabled: true
     readinessstate:
       enabled: true
 
-#logging:
-#  level:
-#    com.netflix.eureka: WARN
-#    com.netflix.discovery: WARN
-#    org.springframework.cloud.netflix: INFO
-#    com.pulsepay: INFO
+logging:
+  file:
+    path: ${LOG_PATH:logs}
+  level:
+    root: INFO
+    com.pulsepay.discovery: ${APP_LOG_LEVEL:DEBUG}
+    com.netflix.eureka: WARN
+    com.netflix.discovery: WARN
+    org.springframework: WARN
+    org.springframework.cloud.netflix: WARN
+    org.hibernate: WARN
+    org.apache.kafka: INFO

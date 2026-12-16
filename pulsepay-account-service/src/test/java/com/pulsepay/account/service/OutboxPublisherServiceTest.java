@@ -42,7 +42,7 @@ class OutboxPublisherServiceTest {
     @Test
     @DisplayName("publishPendingEvents does nothing when no events are pending")
     void publishPendingEvents_no_events_does_nothing() {
-        when(outboxRepository.findPendingEventsWithRetryLimit(3)).thenReturn(Collections.emptyList());
+        when(outboxRepository.findPendingEventsForUpdate(3)).thenReturn(Collections.emptyList());
 
         outboxPublisherService.publishPendingEvents();
 
@@ -67,7 +67,7 @@ class OutboxPublisherServiceTest {
                 .accountId("ACC-001")
                 .build();
 
-        when(outboxRepository.findPendingEventsWithRetryLimit(3)).thenReturn(List.of(outboxEvent));
+        when(outboxRepository.findPendingEventsForUpdate(3)).thenReturn(List.of(outboxEvent));
         when(objectMapper.readValue(anyString(), eq(AccountOpenedEvent.class))).thenReturn(accountOpenedEvent);
 
         outboxPublisherService.publishPendingEvents();
@@ -89,7 +89,7 @@ class OutboxPublisherServiceTest {
                 .retryCount(0)
                 .build();
 
-        when(outboxRepository.findPendingEventsWithRetryLimit(3)).thenReturn(List.of(outboxEvent));
+        when(outboxRepository.findPendingEventsForUpdate(3)).thenReturn(List.of(outboxEvent));
 
         outboxPublisherService.publishPendingEvents();
 
@@ -110,7 +110,7 @@ class OutboxPublisherServiceTest {
                 .retryCount(0)
                 .build();
 
-        when(outboxRepository.findPendingEventsWithRetryLimit(3)).thenReturn(List.of(outboxEvent));
+        when(outboxRepository.findPendingEventsForUpdate(3)).thenReturn(List.of(outboxEvent));
         when(objectMapper.readValue(anyString(), eq(AccountOpenedEvent.class)))
                 .thenThrow(new JsonProcessingException("Parse error") {});
 
@@ -133,7 +133,7 @@ class OutboxPublisherServiceTest {
                 .retryCount(2)
                 .build();
 
-        when(outboxRepository.findPendingEventsWithRetryLimit(3)).thenReturn(List.of(outboxEvent));
+        when(outboxRepository.findPendingEventsForUpdate(3)).thenReturn(List.of(outboxEvent));
         when(objectMapper.readValue(anyString(), eq(AccountOpenedEvent.class)))
                 .thenThrow(new JsonProcessingException("Parse error") {});
 

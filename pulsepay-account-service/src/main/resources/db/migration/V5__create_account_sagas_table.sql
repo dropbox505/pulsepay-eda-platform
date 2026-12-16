@@ -7,6 +7,9 @@ CREATE TABLE account_sagas (
     account_id          VARCHAR(50)  NOT NULL,
     saga_state          VARCHAR(30)  NOT NULL DEFAULT 'STARTED',
     compensation_data   TEXT,
+    deadline_at         TIMESTAMP,
+    retry_count         INTEGER NOT NULL DEFAULT 0,
+    last_error          VARCHAR(1000),
     created_at          TIMESTAMP    NOT NULL DEFAULT NOW(),
     updated_at          TIMESTAMP    NOT NULL DEFAULT NOW(),
 

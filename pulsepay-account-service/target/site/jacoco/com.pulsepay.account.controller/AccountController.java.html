@@ -1,0 +1,174 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AccountController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Account Service</a> &gt; <a href="index.source.html" class="el_package">com.pulsepay.account.controller</a> &gt; <span class="el_source">AccountController.java</span></div><h1>AccountController.java</h1><pre class="source lang-java linenums">package com.pulsepay.account.controller;
+
+import com.pulsepay.account.dto.AccountResponse;
+import com.pulsepay.account.dto.OpenAccountRequest;
+import com.pulsepay.account.dto.BalanceUpdateRequest;
+import com.pulsepay.account.entity.AccountStatus;
+import com.pulsepay.account.interfaces.AccountUseCase;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * REST controller exposing the Account Management API for opening, querying, and updating bank accounts.
+ *
+ * @author hamaridi
+ * @date 11-12-2026
+ */
+@RestController
+@RequestMapping(&quot;/api/v1/accounts&quot;)
+@RequiredArgsConstructor
+<span class="fc" id="L38">@Slf4j</span>
+@Tag(name = &quot;Account Management&quot;, description = &quot;APIs for managing bank accounts&quot;)
+@SecurityRequirement(name = &quot;bearerAuth&quot;)
+public class AccountController {
+
+    private final AccountUseCase accountUseCase;
+
+    @Operation(
+        summary = &quot;Open a new bank account&quot;,
+        description = &quot;Creates a new bank account for a customer. Initiates KYC and fraud verification workflow.&quot;
+    )
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = &quot;201&quot;, description = &quot;Account created successfully&quot;,
+            content = @Content(schema = @Schema(implementation = AccountResponse.class))),
+        @ApiResponse(responseCode = &quot;400&quot;, description = &quot;Invalid request data&quot;),
+        @ApiResponse(responseCode = &quot;409&quot;, description = &quot;Account already exists for this customer&quot;),
+        @ApiResponse(responseCode = &quot;401&quot;, description = &quot;Unauthorized - JWT token required&quot;),
+        @ApiResponse(responseCode = &quot;403&quot;, description = &quot;Forbidden - insufficient permissions&quot;)
+    })
+    /** Handles POST requests to open a new bank account and initiate the KYC/fraud saga workflow. */
+    @PostMapping
+    @PreAuthorize(&quot;hasRole('ROLE_CUSTOMER') or hasRole('ROLE_ADMIN')&quot;)
+    public ResponseEntity&lt;AccountResponse&gt; openAccount(
+            @Valid @RequestBody OpenAccountRequest request) {
+<span class="fc" id="L62">        log.info(&quot;Opening account for customerId: {}&quot;, request.customerId());</span>
+<span class="fc" id="L63">        AccountResponse response = accountUseCase.openAccount(request);</span>
+<span class="fc" id="L64">        return ResponseEntity.status(HttpStatus.CREATED).body(response);</span>
+    }
+
+    @Operation(
+        summary = &quot;Get account by ID&quot;,
+        description = &quot;Retrieves account details by account ID. Checks cache first.&quot;
+    )
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = &quot;200&quot;, description = &quot;Account found&quot;,
+            content = @Content(schema = @Schema(implementation = AccountResponse.class))),
+        @ApiResponse(responseCode = &quot;404&quot;, description = &quot;Account not found&quot;),
+        @ApiResponse(responseCode = &quot;401&quot;, description = &quot;Unauthorized&quot;)
+    })
+    /** Handles GET requests to retrieve account details by account ID. */
+    @GetMapping(&quot;/{accountId}&quot;)
+    @PreAuthorize(&quot;isAuthenticated()&quot;)
+    public ResponseEntity&lt;AccountResponse&gt; getAccount(
+            @Parameter(description = &quot;Account ID&quot;, required = true)
+            @PathVariable String accountId) {
+<span class="fc" id="L83">        log.debug(&quot;Getting account: {}&quot;, accountId);</span>
+<span class="fc" id="L84">        AccountResponse response = accountUseCase.getAccount(accountId);</span>
+<span class="fc" id="L85">        return ResponseEntity.ok(response);</span>
+    }
+
+    @Operation(
+        summary = &quot;Get all accounts for a customer&quot;,
+        description = &quot;Retrieves all bank accounts associated with a customer ID.&quot;
+    )
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = &quot;200&quot;, description = &quot;Accounts retrieved successfully&quot;),
+        @ApiResponse(responseCode = &quot;401&quot;, description = &quot;Unauthorized&quot;)
+    })
+    /** Handles GET requests to retrieve all accounts for a given customer. */
+    @GetMapping(&quot;/customer/{customerId}&quot;)
+    @PreAuthorize(&quot;isAuthenticated()&quot;)
+    public ResponseEntity&lt;List&lt;AccountResponse&gt;&gt; getAccountsByCustomer(
+            @Parameter(description = &quot;Customer ID&quot;, required = true)
+            @PathVariable String customerId) {
+<span class="fc" id="L102">        log.debug(&quot;Getting accounts for customerId: {}&quot;, customerId);</span>
+<span class="fc" id="L103">        List&lt;AccountResponse&gt; responses = accountUseCase.getAccountsByCustomer(customerId);</span>
+<span class="fc" id="L104">        return ResponseEntity.ok(responses);</span>
+    }
+
+    @Operation(
+        summary = &quot;Get account balance&quot;,
+        description = &quot;Retrieves the current balance of a specific account.&quot;
+    )
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = &quot;200&quot;, description = &quot;Balance retrieved successfully&quot;),
+        @ApiResponse(responseCode = &quot;404&quot;, description = &quot;Account not found&quot;),
+        @ApiResponse(responseCode = &quot;401&quot;, description = &quot;Unauthorized&quot;)
+    })
+    /** Handles GET requests to retrieve the current balance for a specified account. */
+    @GetMapping(&quot;/{accountId}/balance&quot;)
+    @PreAuthorize(&quot;isAuthenticated()&quot;)
+    public ResponseEntity&lt;BalanceResponse&gt; getAccountBalance(
+            @Parameter(description = &quot;Account ID&quot;, required = true)
+            @PathVariable String accountId) {
+<span class="fc" id="L122">        log.debug(&quot;Getting balance for accountId: {}&quot;, accountId);</span>
+<span class="fc" id="L123">        BigDecimal balance = accountUseCase.getAccountBalance(accountId);</span>
+<span class="fc" id="L124">        return ResponseEntity.ok(new BalanceResponse(accountId, balance));</span>
+    }
+
+    @PutMapping(&quot;/{accountId}/balance/debit&quot;)
+    @PreAuthorize(&quot;hasRole('ROLE_SERVICE') or hasRole('ROLE_ADMIN')&quot;)
+    public ResponseEntity&lt;Void&gt; debitAccount(
+            @PathVariable UUID accountId,
+            @RequestHeader(&quot;Idempotency-Key&quot;) UUID operationKey,
+            @Valid @RequestBody BalanceUpdateRequest request) {
+<span class="nc" id="L133">        accountUseCase.debitAccount(accountId, operationKey, request);</span>
+<span class="nc" id="L134">        return ResponseEntity.noContent().build();</span>
+    }
+
+    @PutMapping(&quot;/{accountId}/balance/credit&quot;)
+    @PreAuthorize(&quot;hasRole('ROLE_SERVICE') or hasRole('ROLE_ADMIN')&quot;)
+    public ResponseEntity&lt;Void&gt; creditAccount(
+            @PathVariable UUID accountId,
+            @RequestHeader(&quot;Idempotency-Key&quot;) UUID operationKey,
+            @Valid @RequestBody BalanceUpdateRequest request) {
+<span class="nc" id="L143">        accountUseCase.creditAccount(accountId, operationKey, request);</span>
+<span class="nc" id="L144">        return ResponseEntity.noContent().build();</span>
+    }
+
+    @Operation(
+        summary = &quot;Update account status&quot;,
+        description = &quot;Updates the status of an account. Admin access required.&quot;
+    )
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = &quot;200&quot;, description = &quot;Account status updated&quot;,
+            content = @Content(schema = @Schema(implementation = AccountResponse.class))),
+        @ApiResponse(responseCode = &quot;404&quot;, description = &quot;Account not found&quot;),
+        @ApiResponse(responseCode = &quot;400&quot;, description = &quot;Invalid status&quot;),
+        @ApiResponse(responseCode = &quot;403&quot;, description = &quot;Admin role required&quot;)
+    })
+    /** Handles PUT requests to update the lifecycle status of an account; requires ADMIN role. */
+    @PutMapping(&quot;/{accountId}/status&quot;)
+    @PreAuthorize(&quot;hasRole('ROLE_ADMIN')&quot;)
+    public ResponseEntity&lt;AccountResponse&gt; updateAccountStatus(
+            @Parameter(description = &quot;Account ID&quot;, required = true)
+            @PathVariable String accountId,
+            @Parameter(description = &quot;New account status&quot;, required = true)
+            @RequestParam AccountStatus status) {
+<span class="fc" id="L166">        log.info(&quot;Updating account {} status to {}&quot;, accountId, status);</span>
+<span class="fc" id="L167">        AccountResponse response = accountUseCase.updateAccountStatus(accountId, status);</span>
+<span class="fc" id="L168">        return ResponseEntity.ok(response);</span>
+    }
+
+    // Inner record for balance response
+<span class="fc" id="L172">    public record BalanceResponse(String accountId, BigDecimal balance) {}</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

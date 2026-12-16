@@ -17,6 +17,8 @@ public interface OutboxRepository {
 
     List<OutboxEvent> findPendingEventsWithRetryLimit(int maxRetries);
 
+    List<OutboxEvent> findPendingEventsForUpdate(int maxRetries);
+
     void updateStatus(UUID id, OutboxStatus status);
 
     void incrementRetryCount(UUID id);

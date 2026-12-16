@@ -7,6 +7,7 @@ const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === 'true';
 // Backend notification shape (delivery-focused: EMAIL/SMS channels)
 interface BackendNotification {
   notificationId: string;
+  notificationType?: 'EMAIL' | 'SMS' | 'PUSH';
   accountId?: string;
   type?: string;
   channel?: string;
@@ -16,18 +17,26 @@ interface BackendNotification {
   status?: string;
   retryCount?: number;
   createdAt?: string;
+  sentAt?: string;
+  failureReason?: string;
 }
 
 function mapNotification(r: BackendNotification): NotificationItem {
+  const normalizedStatus = r.status?.toUpperCase();
+  const read = normalizedStatus === 'DELIVERED' || normalizedStatus === 'SENT';
   return {
     id: r.notificationId,
     type: 'SYSTEM',
     title: r.subject ?? (r.message ? r.message.substring(0, 60) : 'Notification'),
     message: r.message ?? '',
     // Backend tracks delivery status, not read status — treat SENT/DELIVERED as read
-    read: r.status === 'DELIVERED' || r.status === 'SENT',
-    createdAt: r.createdAt ?? new Date().toISOString(),
-    icon: 'system',
+    read,
+    createdAt: r.createdAt ?? r.sentAt ?? new Date().toISOString(),
+    icon: r.notificationType?.toLowerCase() ?? 'system',
+    status: normalizedStatus as NotificationItem['status'],
+    channel: r.notificationType,
+    retryCount: r.retryCount,
+    failureReason: r.failureReason,
   };
 }
 
@@ -89,6 +98,8 @@ const MOCK_NOTIFICATIONS: NotificationItem[] = [
 ];
 
 let notifications = [...MOCK_NOTIFICATIONS];
+const locallyReadNotificationIds = new Set<string>();
+let backendNotificationCache: NotificationItem[] = [];
 
 export async function getNotifications(accountId?: string): Promise<NotificationItem[]> {
   if (DEMO_MODE) {
@@ -97,7 +108,13 @@ export async function getNotifications(accountId?: string): Promise<Notification
   }
   if (!accountId) return [];
   const res = await apiClient.get<BackendNotification[]>(`/notifications/${accountId}`);
-  return res.data.map(mapNotification);
+  backendNotificationCache = res.data.map((notification) => {
+    const item = mapNotification(notification);
+    return locallyReadNotificationIds.has(item.id)
+      ? { ...item, read: true }
+      : item;
+  });
+  return backendNotificationCache;
 }
 
 export async function getUnreadCount(accountId?: string): Promise<number> {
@@ -115,14 +132,38 @@ export async function markAsRead(id: string): Promise<void> {
     notifications = notifications.map((n) => n.id === id ? { ...n, read: true } : n);
     return;
   }
-  // Notification service has no mark-as-read endpoint — optimistic UI only in real mode
+  locallyReadNotificationIds.add(id);
+  backendNotificationCache = backendNotificationCache.map((notification) =>
+    notification.id === id ? { ...notification, read: true } : notification
+  );
 }
 
 export async function markAllAsRead(): Promise<void> {
   if (DEMO_MODE) {
     await delay(400);
-    notifications = notifications.map((n) => ({ ...n, read: true }));
+    notifications = notifications.map((n) => {
+      locallyReadNotificationIds.add(n.id);
+      return { ...n, read: true };
+    });
+    backendNotificationCache = backendNotificationCache.map((n) => {
+      locallyReadNotificationIds.add(n.id);
+      return { ...n, read: true };
+    });
     return;
   }
-  // Notification service has no mark-all-read endpoint — optimistic UI only in real mode
+  notifications = notifications.map((n) => ({ ...n, read: true }));
+}
+
+export async function retryNotification(notificationId: string): Promise<NotificationItem> {
+  if (DEMO_MODE) {
+    await delay(500);
+    notifications = notifications.map((n) =>
+      n.id === notificationId
+        ? { ...n, status: 'SENT', retryCount: (n.retryCount ?? 0) + 1, read: true }
+        : n
+    );
+    return notifications.find((n) => n.id === notificationId)!;
+  }
+  const res = await apiClient.post<BackendNotification>(`/notifications/retry/${notificationId}`);
+  return mapNotification(res.data);
 }

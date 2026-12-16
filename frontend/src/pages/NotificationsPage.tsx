@@ -16,9 +16,10 @@ import SecurityIcon from '@mui/icons-material/Security';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import InfoIcon from '@mui/icons-material/Info';
 import DoneAllIcon from '@mui/icons-material/DoneAll';
+import RefreshIcon from '@mui/icons-material/Refresh';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import MainLayout from '../components/Layout/MainLayout';
-import { getNotifications, markAsRead, markAllAsRead } from '../api/notificationApi';
+import { getNotifications, markAsRead, markAllAsRead, retryNotification } from '../api/notificationApi';
 import { getAccountsByCustomer } from '../api/accountApi';
 import { useAuth } from '../hooks/useAuth';
 import type { AccountResponse, NotificationItem } from '../types';
@@ -80,6 +81,11 @@ const NotificationsPage: React.FC = () => {
 
   const markAllMutation = useMutation({
     mutationFn: markAllAsRead,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['notifications'] }),
+  });
+
+  const retryMutation = useMutation({
+    mutationFn: retryNotification,
     onSuccess: () => qc.invalidateQueries({ queryKey: ['notifications'] }),
   });
 
@@ -182,6 +188,37 @@ const NotificationsPage: React.FC = () => {
                     />
                     {!notif.read && (
                       <Chip label="New" size="small" color="primary" sx={{ fontSize: '0.65rem', height: 20 }} />
+                    )}
+                    {notif.status && (
+                      <Chip
+                        label={notif.status}
+                        size="small"
+                        color={notif.status === 'FAILED' ? 'error' : notif.status === 'SENT' || notif.status === 'DELIVERED' ? 'success' : 'warning'}
+                        variant="outlined"
+                        sx={{ fontSize: '0.65rem', height: 20 }}
+                      />
+                    )}
+                    {typeof notif.retryCount === 'number' && notif.retryCount > 0 && (
+                      <Chip
+                        label={`${notif.retryCount} retry${notif.retryCount === 1 ? '' : 'ies'}`}
+                        size="small"
+                        variant="outlined"
+                        sx={{ fontSize: '0.65rem', height: 20 }}
+                      />
+                    )}
+                    {notif.status === 'FAILED' && (
+                      <Button
+                        size="small"
+                        startIcon={<RefreshIcon />}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          retryMutation.mutate(notif.id);
+                        }}
+                        disabled={retryMutation.isPending}
+                        sx={{ ml: 'auto', minHeight: 24 }}
+                      >
+                        Retry
+                      </Button>
                     )}
                   </Box>
                 </Box>

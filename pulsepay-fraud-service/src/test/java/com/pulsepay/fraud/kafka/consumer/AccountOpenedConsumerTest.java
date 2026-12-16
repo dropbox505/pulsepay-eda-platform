@@ -16,6 +16,7 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
+import com.pulsepay.fraud.repository.ProcessedEventRepository;
 import org.springframework.kafka.support.Acknowledgment;
 
 import java.time.Duration;
@@ -32,12 +33,15 @@ class AccountOpenedConsumerTest {
     @Mock private FraudApplicationService fraudApplicationService;
     @Mock private RedisTemplate<String, String> redisTemplate;
     @Mock private ValueOperations<String, String> valueOps;
+    @Mock private ProcessedEventRepository processedEventRepository;
     @InjectMocks private AccountOpenedConsumer consumer;
 
     @BeforeEach
     void setUp() {
         when(redisTemplate.opsForValue()).thenReturn(valueOps);
         when(redisTemplate.hasKey(anyString())).thenReturn(false);
+        when(processedEventRepository.findByConsumerAndEventId(anyString(), anyString()))
+                .thenReturn(java.util.Optional.empty());
     }
 
     @SuppressWarnings("unchecked")
@@ -59,7 +63,12 @@ class AccountOpenedConsumerTest {
 
     @Test
     void handleAccountOpened_idempotent_skips() {
-        when(redisTemplate.hasKey("fraud:processed:event:EVT-DUP")).thenReturn(true);
+        when(processedEventRepository.findByConsumerAndEventId(
+                "fraud-account-opened-consumer", "EVT-DUP"))
+                .thenReturn(java.util.Optional.of(com.pulsepay.fraud.entity.ProcessedEvent.builder()
+                        .eventId("EVT-DUP")
+                        .consumer("fraud-account-opened-consumer")
+                        .build()));
         ConsumerRecord<String, Object> record = mockRecord("EVT-DUP", new Object());
         Acknowledgment ack = mock(Acknowledgment.class);
 
@@ -85,7 +94,9 @@ class AccountOpenedConsumerTest {
         consumer.handleAccountOpened(record, ack);
 
         verify(fraudApplicationService).evaluateFraud("ACC-001", "CUST-001", 1000.0, "test@example.com");
-        verify(valueOps).set(eq("fraud:processed:event:EVT-001"), eq("processed"), eq(Duration.ofHours(24)));
+        verify(processedEventRepository).save(argThat(event ->
+                "EVT-001".equals(event.getEventId())
+                        && "fraud-account-opened-consumer".equals(event.getConsumer())));
         verify(ack).acknowledge();
     }
 

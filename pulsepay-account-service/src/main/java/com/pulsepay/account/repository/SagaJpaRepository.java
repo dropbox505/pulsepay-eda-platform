@@ -10,6 +10,8 @@ import com.pulsepay.account.entity.AccountSaga;
 import com.pulsepay.account.entity.SagaState;
 
 import java.util.Optional;
+import java.util.List;
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Repository
@@ -18,6 +20,9 @@ public interface SagaJpaRepository extends JpaRepository<AccountSaga, UUID> {
     Optional<AccountSaga> findBySagaId(String sagaId);
 
     Optional<AccountSaga> findByAccountId(String accountId);
+
+    List<AccountSaga> findBySagaStateInAndDeadlineAtBefore(
+            java.util.Collection<SagaState> states, LocalDateTime deadline);
 
     @Modifying
     @Query("UPDATE AccountSaga s SET s.sagaState = :state WHERE s.sagaId = :sagaId")

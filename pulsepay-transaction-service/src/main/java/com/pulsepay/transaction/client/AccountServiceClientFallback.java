@@ -45,13 +45,13 @@ public class AccountServiceClientFallback implements FallbackFactory<AccountServ
             }
 
             @Override
-            public void debitAccount(UUID accountId, BalanceUpdateRequest request) {
+            public void debitAccount(UUID accountId, UUID idempotencyKey, BalanceUpdateRequest request) {
                 throw new ServiceUnavailableException(
                         "Account service unavailable for debit: " + cause.getMessage());
             }
 
             @Override
-            public void creditAccount(UUID accountId, BalanceUpdateRequest request) {
+            public void creditAccount(UUID accountId, UUID idempotencyKey, BalanceUpdateRequest request) {
                 throw new ServiceUnavailableException(
                         "Account service unavailable for credit: " + cause.getMessage());
             }

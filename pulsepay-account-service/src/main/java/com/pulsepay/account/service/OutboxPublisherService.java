@@ -36,7 +36,7 @@ public class OutboxPublisherService {
     @Scheduled(fixedDelay = 5000)
     @Transactional
     public void publishPendingEvents() {
-        List<OutboxEvent> pendingEvents = outboxRepository.findPendingEventsWithRetryLimit(MAX_RETRY_COUNT);
+        List<OutboxEvent> pendingEvents = outboxRepository.findPendingEventsForUpdate(MAX_RETRY_COUNT);
 
         if (pendingEvents.isEmpty()) {
             return;
@@ -47,6 +47,13 @@ public class OutboxPublisherService {
         for (OutboxEvent outboxEvent : pendingEvents) {
             processOutboxEvent(outboxEvent);
         }
+    }
+
+    /** Removes published outbox records after a short replay window. */
+    @Scheduled(cron = "0 30 3 * * *")
+    @Transactional
+    public void cleanPublishedEvents() {
+        outboxRepository.deleteProcessedEvents();
     }
 
     /** Attempts to publish a single outbox event and updates its status or increments its retry counter. */

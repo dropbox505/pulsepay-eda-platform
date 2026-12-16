@@ -104,10 +104,15 @@ springdoc:
     enabled: true
 
 logging:
+  file:
+    path: ${LOG_PATH:logs}
   level:
-    com.pulsepay.audit: DEBUG
+    root: INFO
+    com.pulsepay.audit: ${APP_LOG_LEVEL:DEBUG}
+    org.springframework: WARN
+    org.hibernate: WARN
+    org.apache.kafka: INFO
     org.springframework.kafka: INFO
-    org.hibernate.SQL: WARN
     org.flywaydb: INFO
 
 kafka:

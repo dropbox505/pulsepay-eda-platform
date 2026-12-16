@@ -22,6 +22,10 @@ import InfoIcon from '@mui/icons-material/Info';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { getNotifications, markAsRead } from '../../api/notificationApi';
+import { getAccountsByCustomer } from '../../api/accountApi';
+import { useAuth } from '../../hooks/useAuth';
+
+const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === 'true';
 import type { NotificationItem } from '../../types';
 
 function timeAgo(dateStr: string): string {
@@ -46,10 +50,20 @@ const NotificationBell: React.FC = () => {
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
   const navigate = useNavigate();
   const qc = useQueryClient();
+  const { user } = useAuth();
+
+  const { data: accounts } = useQuery({
+    queryKey: ['accounts', user?.customerId],
+    queryFn: () => getAccountsByCustomer(user!.customerId),
+    enabled: Boolean(user?.customerId),
+    staleTime: 60_000,
+  });
+  const accountId = accounts?.[0]?.accountId;
 
   const { data: notifications } = useQuery<NotificationItem[]>({
-    queryKey: ['notifications'],
-    queryFn: getNotifications,
+    queryKey: ['notifications', accountId],
+    queryFn: () => getNotifications(accountId),
+    enabled: DEMO_MODE || Boolean(accountId),
     staleTime: 60_000,
     refetchInterval: 5 * 60_000,
   });

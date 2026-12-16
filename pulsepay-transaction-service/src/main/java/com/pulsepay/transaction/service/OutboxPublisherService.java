@@ -32,8 +32,7 @@ public class OutboxPublisherService {
     @Scheduled(fixedDelay = 5000)
     @Transactional
     public void publishPendingEvents() {
-        List<OutboxEvent> pending = outboxEventRepository
-                .findByPublishedFalseAndRetryCountLessThan(MAX_RETRIES);
+        List<OutboxEvent> pending = outboxEventRepository.findPendingEventsForUpdate(MAX_RETRIES);
 
         if (pending.isEmpty()) return;
 
@@ -57,5 +56,12 @@ public class OutboxPublisherService {
             }
             outboxEventRepository.save(event);
         }
+    }
+
+    /** Removes published outbox records after a short replay window. */
+    @Scheduled(cron = "0 30 3 * * *")
+    @Transactional
+    public void cleanPublishedEvents() {
+        outboxEventRepository.deletePublishedEventsBefore(java.time.Instant.now().minus(java.time.Duration.ofDays(7)));
     }
 }

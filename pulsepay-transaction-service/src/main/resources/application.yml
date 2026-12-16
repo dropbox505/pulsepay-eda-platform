@@ -1,4 +1,13 @@
+server:
+  port: 8087
+  shutdown: graceful
+
 spring:
+  threads:
+    virtual:
+      enabled: true
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
   profiles:
     active: dev
 
@@ -64,8 +73,6 @@ kafka:
   admin:
     fail-fast: false
 
-server:
-  port: 8087
 
 #eureka:
 #  client:
@@ -84,13 +91,18 @@ management:
         include: health,info,metrics,prometheus,circuitbreakers
   endpoint:
     health:
-      show-details: always
-#  tracing:
-#    sampling:
-#      probability: 1.0
-#  zipkin:
-#    tracing:
-#      endpoint: http://localhost:9411/api/v2/spans
+      show-details: when_authorized
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+  tracing:
+    sampling:
+      probability: 1.0
+  zipkin:
+    tracing:
+      endpoint: ${ZIPKIN_TRACING_ENDPOINT:http://localhost:9411/api/v2/spans}
 
 resilience4j:
   circuitbreaker:
@@ -115,6 +127,12 @@ springdoc:
     display-request-duration: true
 
 logging:
+  file:
+    path: ${LOG_PATH:logs}
   level:
-    com.pulsepay.transaction: INFO
-    org.springframework.kafka: WARN
+    root: INFO
+    com.pulsepay.transaction: ${APP_LOG_LEVEL:DEBUG}
+    org.springframework: WARN
+    org.hibernate: WARN
+    org.apache.kafka: INFO
+    org.springframework.kafka: INFO

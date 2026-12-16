@@ -1,4 +1,7 @@
 spring:
+  threads:
+    virtual:
+      enabled: true
   profiles:
     active: dev
 
@@ -75,7 +78,7 @@ management:
         include: health,info,metrics,prometheus
   endpoint:
     health:
-      show-details: always
+      show-details: when_authorized
   metrics:
     export:
       prometheus:
@@ -96,9 +99,12 @@ resilience4j:
         wait-duration: 1s
 
 logging:
+  file:
+    path: ${LOG_PATH:logs}
   level:
-    com.pulsepay.kyc: DEBUG
+    root: INFO
+    com.pulsepay.kyc: ${APP_LOG_LEVEL:DEBUG}
+    org.springframework: WARN
+    org.hibernate: WARN
+    org.apache.kafka: INFO
     org.springframework.kafka: INFO
-    org.hibernate.SQL: WARN
-  pattern:
-    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"

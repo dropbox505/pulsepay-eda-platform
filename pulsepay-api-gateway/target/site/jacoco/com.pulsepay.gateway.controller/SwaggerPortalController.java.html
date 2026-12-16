@@ -1,0 +1,186 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SwaggerPortalController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">API Gateway</a> &gt; <a href="index.source.html" class="el_package">com.pulsepay.gateway.controller</a> &gt; <span class="el_source">SwaggerPortalController.java</span></div><h1>SwaggerPortalController.java</h1><pre class="source lang-java linenums">package com.pulsepay.gateway.controller;
+
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
+import reactor.core.publisher.Mono;
+
+/**
+ * REST controller that serves the per-service tabbed Swagger UI portal at {@code /v3/api-docs/portal}.
+ *
+ * @author hamaridi
+ * @date 11-12-2026
+ */
+@RestController
+<span class="nc" id="L16">public class SwaggerPortalController {</span>
+
+    /** Returns the HTML page for the per-service Swagger UI portal with service-switching tabs. */
+    @GetMapping(value = &quot;/v3/api-docs/portal&quot;, produces = MediaType.TEXT_HTML_VALUE)
+    public Mono&lt;ResponseEntity&lt;String&gt;&gt; swaggerPortal() {
+<span class="nc" id="L21">        return Mono.just(ResponseEntity.ok()</span>
+<span class="nc" id="L22">                .contentType(MediaType.TEXT_HTML)</span>
+<span class="nc" id="L23">                .body(buildHtml()));</span>
+    }
+
+    /** Builds the HTML string for the per-service tabbed Swagger UI portal with service tab switching logic. */
+    private String buildHtml() {
+<span class="nc" id="L28">        return &quot;&quot;&quot;</span>
+                &lt;!DOCTYPE html&gt;
+                &lt;html lang=&quot;en&quot;&gt;
+                &lt;head&gt;
+                  &lt;meta charset=&quot;UTF-8&quot;/&gt;
+                  &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1.0&quot;/&gt;
+                  &lt;title&gt;PulsePay API Portal&lt;/title&gt;
+                  &lt;link rel=&quot;stylesheet&quot; href=&quot;/webjars/swagger-ui/swagger-ui.css&quot;/&gt;
+                  &lt;style&gt;
+                    *, *::before, *::after { box-sizing: border-box; }
+                    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f1f5f9; }
+
+                    /* ── Header ─────────────────────────────────── */
+                    .header {
+                      background: linear-gradient(135deg, #1e40af 0%, #0f172a 100%);
+                      padding: 16px 32px;
+                      display: flex; align-items: center; justify-content: space-between;
+                      box-shadow: 0 2px 8px rgba(0,0,0,.4);
+                    }
+                    .header-brand { display: flex; align-items: center; gap: 12px; }
+                    .header-icon {
+                      width: 38px; height: 38px; background: #2563eb;
+                      border-radius: 10px; display: flex; align-items: center;
+                      justify-content: center; font-size: 20px; flex-shrink: 0;
+                    }
+                    .header-title { color: #f8fafc; font-size: 1.1rem; font-weight: 700; margin: 0; line-height: 1.2; }
+                    .header-sub   { color: #93c5fd; font-size: 0.72rem; margin: 0; }
+                    .header-badges { display: flex; gap: 8px; align-items: center; }
+                    .badge {
+                      padding: 3px 10px; border-radius: 999px; font-size: 0.68rem; font-weight: 600;
+                      border: 1px solid;
+                    }
+                    .badge-blue  { background: #1e3a8a; border-color: #3b82f6; color: #93c5fd; }
+                    .badge-green { background: #14532d; border-color: #22c55e; color: #86efac; }
+
+                    /* ── Service Tabs ────────────────────────────── */
+                    .tab-bar {
+                      background: #fff;
+                      border-bottom: 1px solid #e2e8f0;
+                      padding: 0 24px;
+                      display: flex; gap: 2px; overflow-x: auto;
+                      scrollbar-width: none;
+                    }
+                    .tab-bar::-webkit-scrollbar { display: none; }
+                    .tab {
+                      display: flex; align-items: center; gap: 7px;
+                      padding: 12px 16px;
+                      cursor: pointer; white-space: nowrap;
+                      border-bottom: 3px solid transparent;
+                      color: #64748b; font-size: 0.82rem; font-weight: 500;
+                      transition: color .15s, border-color .15s;
+                      user-select: none;
+                    }
+                    .tab:hover { color: #1e40af; }
+                    .tab.active { color: #1e40af; border-bottom-color: #2563eb; }
+                    .tab-dot {
+                      width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+                    }
+
+                    /* ── Auth hint ───────────────────────────────── */
+                    .auth-hint {
+                      margin: 14px 32px 0;
+                      padding: 10px 16px;
+                      background: #eff6ff; border: 1px solid #bfdbfe;
+                      border-left: 4px solid #3b82f6; border-radius: 6px;
+                      font-size: 0.8rem; color: #1e40af;
+                      display: flex; align-items: center; gap: 8px;
+                    }
+                    .auth-hint code {
+                      background: #dbeafe; padding: 2px 6px; border-radius: 4px;
+                      font-size: 0.75rem; color: #1d4ed8;
+                    }
+
+                    /* ── Swagger UI overrides ────────────────────── */
+                    #swagger-ui { padding: 0 16px 48px; }
+                    .swagger-ui .topbar            { display: none; }
+                    .swagger-ui .info              { margin-top: 16px; }
+                    .swagger-ui .info .title       { font-size: 1.4rem; }
+                    .swagger-ui .scheme-container  { background: #f8fafc; padding: 10px 20px; border-radius: 6px; }
+                    .swagger-ui .opblock-tag       { font-size: 0.95rem; }
+                    .swagger-ui .btn               { border-radius: 5px; }
+                  &lt;/style&gt;
+                &lt;/head&gt;
+                &lt;body&gt;
+
+                  &lt;!-- Header --&gt;
+                  &lt;div class=&quot;header&quot;&gt;
+                    &lt;div class=&quot;header-brand&quot;&gt;
+                      &lt;div class=&quot;header-icon&quot;&gt;&amp;#x1F3E6;&lt;/div&gt;
+                      &lt;div&gt;
+                        &lt;p class=&quot;header-title&quot;&gt;PulsePay API Portal&lt;/p&gt;
+                        &lt;p class=&quot;header-sub&quot;&gt;Unified documentation for all PulsePay microservices&lt;/p&gt;
+                      &lt;/div&gt;
+                    &lt;/div&gt;
+                    &lt;div class=&quot;header-badges&quot;&gt;
+                      &lt;span class=&quot;badge badge-green&quot;&gt;&amp;#x25CF; Live&lt;/span&gt;
+                      &lt;span class=&quot;badge badge-blue&quot;&gt;v1.0.0&lt;/span&gt;
+                    &lt;/div&gt;
+                  &lt;/div&gt;
+
+                  &lt;!-- Service Tabs --&gt;
+                  &lt;div class=&quot;tab-bar&quot; id=&quot;tabBar&quot;&gt;
+                    &lt;div class=&quot;tab active&quot; data-url=&quot;/v3/api-docs/account&quot;       onclick=&quot;switchTab(this)&quot;&gt;&lt;span class=&quot;tab-dot&quot; style=&quot;background:#3b82f6&quot;&gt;&lt;/span&gt;Account&lt;/div&gt;
+                    &lt;div class=&quot;tab&quot;        data-url=&quot;/v3/api-docs/kyc&quot;           onclick=&quot;switchTab(this)&quot;&gt;&lt;span class=&quot;tab-dot&quot; style=&quot;background:#10b981&quot;&gt;&lt;/span&gt;KYC&lt;/div&gt;
+                    &lt;div class=&quot;tab&quot;        data-url=&quot;/v3/api-docs/transaction&quot;   onclick=&quot;switchTab(this)&quot;&gt;&lt;span class=&quot;tab-dot&quot; style=&quot;background:#8b5cf6&quot;&gt;&lt;/span&gt;Transaction&lt;/div&gt;
+                    &lt;div class=&quot;tab&quot;        data-url=&quot;/v3/api-docs/fraud&quot;         onclick=&quot;switchTab(this)&quot;&gt;&lt;span class=&quot;tab-dot&quot; style=&quot;background:#ef4444&quot;&gt;&lt;/span&gt;Fraud Detection&lt;/div&gt;
+                    &lt;div class=&quot;tab&quot;        data-url=&quot;/v3/api-docs/notification&quot;  onclick=&quot;switchTab(this)&quot;&gt;&lt;span class=&quot;tab-dot&quot; style=&quot;background:#f59e0b&quot;&gt;&lt;/span&gt;Notification&lt;/div&gt;
+                    &lt;div class=&quot;tab&quot;        data-url=&quot;/v3/api-docs/audit&quot;         onclick=&quot;switchTab(this)&quot;&gt;&lt;span class=&quot;tab-dot&quot; style=&quot;background:#06b6d4&quot;&gt;&lt;/span&gt;Audit&lt;/div&gt;
+                    &lt;div class=&quot;tab&quot;        data-url=&quot;/v3/api-docs/analytics&quot;     onclick=&quot;switchTab(this)&quot;&gt;&lt;span class=&quot;tab-dot&quot; style=&quot;background:#f97316&quot;&gt;&lt;/span&gt;Analytics&lt;/div&gt;
+                    &lt;div class=&quot;tab&quot;        data-url=&quot;/v3/api-docs/user&quot;          onclick=&quot;switchTab(this)&quot;&gt;&lt;span class=&quot;tab-dot&quot; style=&quot;background:#ec4899&quot;&gt;&lt;/span&gt;User Auth&lt;/div&gt;
+                  &lt;/div&gt;
+
+                  &lt;!-- Auth hint --&gt;
+                  &lt;div class=&quot;auth-hint&quot;&gt;
+                    &amp;#x1F511; Authenticate: call &lt;code&gt;POST /api/v1/auth/login&lt;/code&gt; to get a JWT, then click &lt;strong&gt;Authorize&lt;/strong&gt; and enter &lt;code&gt;Bearer &amp;lt;token&amp;gt;&lt;/code&gt;.
+                  &lt;/div&gt;
+
+                  &lt;!-- Swagger UI --&gt;
+                  &lt;div id=&quot;swagger-ui&quot;&gt;&lt;/div&gt;
+
+                  &lt;script src=&quot;/webjars/swagger-ui/swagger-ui-bundle.js&quot;&gt;&lt;/script&gt;
+                  &lt;script src=&quot;/webjars/swagger-ui/swagger-ui-standalone-preset.js&quot;&gt;&lt;/script&gt;
+                  &lt;script&gt;
+                    var ui;
+
+                    function switchTab(el) {
+                      document.querySelectorAll('#tabBar .tab').forEach(function(t) { t.classList.remove('active'); });
+                      el.classList.add('active');
+                      var url = el.getAttribute('data-url');
+                      if (ui) {
+                        ui.specActions.updateUrl(url);
+                        ui.specActions.download(url);
+                      }
+                    }
+
+                    window.onload = function () {
+                      ui = SwaggerUIBundle({
+                        url: &quot;/v3/api-docs/account&quot;,
+                        dom_id: &quot;#swagger-ui&quot;,
+                        presets: [SwaggerUIBundle.presets.apis, SwaggerUIStandalonePreset],
+                        plugins: [SwaggerUIBundle.plugins.DownloadUrl],
+                        layout: &quot;StandaloneLayout&quot;,
+                        deepLinking: false,
+                        displayRequestDuration: true,
+                        tryItOutEnabled: false,
+                        persistAuthorization: true,
+                        tagsSorter: &quot;alpha&quot;,
+                        operationsSorter: &quot;alpha&quot;,
+                        docExpansion: &quot;none&quot;,
+                        filter: true
+                      });
+                    };
+                  &lt;/script&gt;
+                &lt;/body&gt;
+                &lt;/html&gt;
+                &quot;&quot;&quot;;
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

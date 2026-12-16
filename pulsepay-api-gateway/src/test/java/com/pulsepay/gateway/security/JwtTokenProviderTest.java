@@ -37,7 +37,9 @@ class JwtTokenProviderTest {
         jwtTokenProvider = new JwtTokenProvider();
         ReflectionTestUtils.setField(jwtTokenProvider, "jwtSecret", TEST_SECRET);
         ReflectionTestUtils.setField(jwtTokenProvider, "jwtExpiration", TEST_EXPIRATION);
-        ReflectionTestUtils.setField(jwtTokenProvider, "jwtIssuer", TEST_ISSUER);
+        ReflectionTestUtils.setField(jwtTokenProvider, "jwtIssuer", null);
+        ReflectionTestUtils.setField(jwtTokenProvider, "jwtAudience", null);
+        ReflectionTestUtils.setField(jwtTokenProvider, "jwtClockSkewSeconds", 0L);
         // Invoke @PostConstruct to initialise the signing key
         ReflectionTestUtils.invokeMethod(jwtTokenProvider, "init");
     }

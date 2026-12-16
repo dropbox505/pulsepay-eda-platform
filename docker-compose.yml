@@ -55,6 +55,7 @@ x-spring-env: &spring-env
 # ── Shared deploy/logging defaults ───────────────────────────────────────────
 x-spring-deploy: &spring-deploy
   restart: unless-stopped
+  stop_grace_period: 30s
   networks:
     - backend
   logging:

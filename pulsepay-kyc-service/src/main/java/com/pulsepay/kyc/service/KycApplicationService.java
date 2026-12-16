@@ -86,13 +86,6 @@ public class KycApplicationService {
         kycRecord.setKycStatus(KycStatus.IN_PROGRESS);
         kycRecordRepository.save(kycRecord);
 
-        // Simulate async delay for processing
-        try {
-            Thread.sleep(500);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
-
         List<VerificationStep> steps = new ArrayList<>();
         int failedCount = 0;
         int riskScore = 10; // base score

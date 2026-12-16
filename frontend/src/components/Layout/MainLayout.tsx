@@ -31,6 +31,7 @@ import PersonIcon from '@mui/icons-material/Person';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import SettingsIcon from '@mui/icons-material/Settings';
 import NotificationsNavIcon from '@mui/icons-material/Notifications';
+import PlaylistAddIcon from '@mui/icons-material/PlaylistAdd';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { logoutApi } from '../../api/authApi';
@@ -50,6 +51,7 @@ const navItems: NavItem[] = [
   { label: 'Dashboard', path: '/dashboard', icon: <DashboardIcon /> },
   { label: 'Transactions', path: '/transactions', icon: <SwapHorizIcon /> },
   { label: 'Send Money', path: '/transactions/new', icon: <SendIcon /> },
+  { label: 'Bulk Transfer', path: '/transactions/bulk', icon: <PlaylistAddIcon /> },
   { label: 'Open Account', path: '/account/open', icon: <AddCircleOutlineIcon /> },
   { label: 'Notifications', path: '/notifications', icon: <NotificationsNavIcon /> },
   { label: 'Analytics', path: '/analytics', icon: <BarChartIcon />, adminOnly: true },
