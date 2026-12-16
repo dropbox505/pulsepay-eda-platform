@@ -64,6 +64,13 @@ public class NotificationRecord {
     @Column(name = "sent_at")
     private LocalDateTime sentAt;
 
+    @Builder.Default
+    @Column(name = "read", nullable = false)
+    private boolean read = false;
+
+    @Column(name = "read_at")
+    private LocalDateTime readAt;
+
     @Column(name = "failure_reason")
     private String failureReason;
 

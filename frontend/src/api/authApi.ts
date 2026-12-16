@@ -44,8 +44,8 @@ export async function verifyOtp(phone: string, otp: string): Promise<LoginRespon
     await delay(900);
     return { ...MOCK_LOGIN_RESPONSE };
   }
-  const response = await apiClient.post<BackendAuthResponse>('/user/verify-otp', { phoneNumber: phone, otpCode: otp });
-  return mapAuthResponse(response.data);
+  const response = await apiClient.post<{ data: BackendAuthResponse }>('/user/verify-otp', { phoneNumber: phone, otpCode: otp });
+  return mapAuthResponse(response.data.data);
 }
 
 export async function login(email: string, password: string): Promise<LoginResponse> {
@@ -53,8 +53,8 @@ export async function login(email: string, password: string): Promise<LoginRespo
     await delay(900);
     return { ...MOCK_LOGIN_RESPONSE };
   }
-  const response = await apiClient.post<BackendAuthResponse>('/user/login', { email, password });
-  return mapAuthResponse(response.data);
+  const response = await apiClient.post<{ data: BackendAuthResponse }>('/user/login', { email, password });
+  return mapAuthResponse(response.data.data);
 }
 
 export async function register(data: RegisterData): Promise<RegisterResponse> {
@@ -62,14 +62,14 @@ export async function register(data: RegisterData): Promise<RegisterResponse> {
     await delay(1200);
     return { ...MOCK_REGISTER_RESPONSE };
   }
-  const response = await apiClient.post<RegisterResponse>('/user/register', {
+  const response = await apiClient.post<{ data: RegisterResponse }>('/user/register', {
     firstName: data.firstName,
     lastName: data.lastName,
     email: data.email,
     phoneNumber: data.phoneNumber,
     password: data.password,
   });
-  return response.data;
+  return response.data.data;
 }
 
 export async function refreshToken(token: string): Promise<LoginResponse> {
@@ -77,8 +77,8 @@ export async function refreshToken(token: string): Promise<LoginResponse> {
     await delay(300);
     return { ...MOCK_LOGIN_RESPONSE };
   }
-  const response = await apiClient.post<BackendAuthResponse>('/user/refresh-token', { refreshToken: token });
-  return mapAuthResponse(response.data);
+  const response = await apiClient.post<{ data: BackendAuthResponse }>('/user/refresh-token', { refreshToken: token });
+  return mapAuthResponse(response.data.data);
 }
 
 export async function logoutApi(): Promise<void> {

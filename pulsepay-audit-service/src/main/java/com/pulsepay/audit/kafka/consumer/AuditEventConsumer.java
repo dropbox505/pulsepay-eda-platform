@@ -278,7 +278,7 @@ public class AuditEventConsumer {
         } catch (Exception e) {
             log.error("Failed to process audit record: topic={}, partition={}, offset={}, error={}",
                     topic, record.partition(), record.offset(), e.getMessage(), e);
-            // Intentionally NOT acknowledging — error handler will retry, then route to DLT
+            throw new RuntimeException("Failed to process audit record", e);
         }
     }
 

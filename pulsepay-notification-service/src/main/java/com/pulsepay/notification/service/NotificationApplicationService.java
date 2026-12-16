@@ -153,6 +153,27 @@ public class NotificationApplicationService {
         return notificationRecordRepository.save(record);
     }
 
+    @Transactional
+    public NotificationRecord markAsRead(String notificationId) {
+        NotificationRecord record = notificationRecordRepository.findByNotificationId(notificationId)
+                .orElseThrow(() -> new IllegalArgumentException("Notification not found: " + notificationId));
+        record.setRead(true);
+        record.setReadAt(LocalDateTime.now());
+        return notificationRecordRepository.save(record);
+    }
+
+    @Transactional
+    public int markAllAsRead(String accountId) {
+        List<NotificationRecord> unread = notificationRecordRepository.findByAccountIdAndReadFalse(accountId);
+        LocalDateTime now = LocalDateTime.now();
+        for (NotificationRecord record : unread) {
+            record.setRead(true);
+            record.setReadAt(now);
+        }
+        notificationRecordRepository.saveAll(unread);
+        return unread.size();
+    }
+
     /**
      * Scheduled retry mechanism for failed notifications.
      * Runs every 60 seconds. Retries FAILED notifications with retryCount < 3.

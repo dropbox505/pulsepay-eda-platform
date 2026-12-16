@@ -69,7 +69,7 @@ class AccountOpeningSagaTest {
                 .anyMatch(s -> s.getSagaState() == SagaState.KYC_PENDING);
         assertThat(hasKycPending).isTrue();
 
-        verify(eventPublisher).publish(eq("banking.kyc.initiation"), eq(accountId), any());
+        verify(eventPublisher, never()).publish(eq("banking.kyc.initiation"), eq(accountId), any());
     }
 
     @Test
@@ -97,7 +97,7 @@ class AccountOpeningSagaTest {
                 .anyMatch(s -> s.getSagaState() == SagaState.FRAUD_PENDING);
         assertThat(hasFraudPending).isTrue();
 
-        verify(eventPublisher).publish(eq("banking.fraud.check"), eq(accountId), any());
+        verify(eventPublisher, never()).publish(eq("banking.fraud.check"), eq(accountId), any());
     }
 
     @Test
@@ -280,6 +280,6 @@ class AccountOpeningSagaTest {
 
         accountOpeningSaga.start(accountId);
 
-        verify(eventPublisher).publish(eq("banking.kyc.initiation"), eq(accountId), any());
+        verify(eventPublisher, never()).publish(eq("banking.kyc.initiation"), eq(accountId), any());
     }
 }

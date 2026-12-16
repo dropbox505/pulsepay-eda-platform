@@ -24,6 +24,7 @@ import org.springframework.kafka.support.Acknowledgment;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
@@ -135,7 +136,9 @@ class AuditEventConsumerTest {
         Acknowledgment ack = mock(Acknowledgment.class);
         doThrow(new RuntimeException("DB failure")).when(auditApplicationService).createAuditLog(any());
 
-        consumer.consumeAccountEvents(record, ack);
+        assertThatThrownBy(() -> consumer.consumeAccountEvents(record, ack))
+                .isInstanceOf(RuntimeException.class)
+                .hasMessage("Failed to process audit record");
 
         verify(ack, never()).acknowledge();
     }

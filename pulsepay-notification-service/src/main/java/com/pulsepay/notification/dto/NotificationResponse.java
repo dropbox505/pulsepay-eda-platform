@@ -40,6 +40,11 @@ public class NotificationResponse {
 
     private String failureReason;
 
+    private boolean read;
+
+    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss")
+    private LocalDateTime readAt;
+
     @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss")
     private LocalDateTime createdAt;
 }

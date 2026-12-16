@@ -65,6 +65,20 @@ public class NotificationController {
                         "Notification not found with id: " + notificationId));
     }
 
+    @PostMapping("/{notificationId}/read")
+    @Operation(summary = "Mark notification as read")
+    public ResponseEntity<NotificationResponse> markAsRead(
+            @PathVariable String notificationId) {
+        NotificationRecord record = notificationApplicationService.markAsRead(notificationId);
+        return ResponseEntity.ok(notificationMapper.toNotificationResponse(record));
+    }
+
+    @PostMapping("/account/{accountId}/read-all")
+    @Operation(summary = "Mark all account notifications as read")
+    public ResponseEntity<Integer> markAllAsRead(@PathVariable String accountId) {
+        return ResponseEntity.ok(notificationApplicationService.markAllAsRead(accountId));
+    }
+
     /** Manually triggers a re-send for a failed or pending notification by its unique notification ID. */
     @PostMapping("/retry/{notificationId}")
     @Operation(summary = "Retry a failed notification",

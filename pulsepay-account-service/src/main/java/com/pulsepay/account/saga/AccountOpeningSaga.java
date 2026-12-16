@@ -64,8 +64,8 @@ public class AccountOpeningSaga {
         saga.setSagaState(SagaState.KYC_PENDING);
         sagaRepository.save(saga);
 
-        // Publish KYC initiation event
-        publishKycInitiationEvent(accountId);
+        // AccountOpened is already consumed by KYC and Fraud services.
+        // Do not publish legacy orphan banking.* routing topics here.
 
         log.info("Saga {} started for account {} - waiting for KYC completion", sagaId, accountId);
     }
@@ -93,14 +93,12 @@ public class AccountOpeningSaga {
             account.getCustomer().setKycStatus(kycStatus);
         });
 
-        // Transition to FRAUD_PENDING and trigger fraud check
+        // Transition to FRAUD_PENDING. The fraud service receives AccountOpened
+        // and publishes pulsepay.account.fraud.checked when evaluation completes.
         saga.setSagaState(SagaState.KYC_COMPLETED);
         sagaRepository.save(saga);
-
         saga.setSagaState(SagaState.FRAUD_PENDING);
         sagaRepository.save(saga);
-
-        publishFraudCheckEvent(accountId);
         log.info("KYC approved for account {}. Initiating fraud check.", accountId);
     }
 
@@ -249,32 +247,6 @@ public class AccountOpeningSaga {
 
         // Publish compensation event
         publishCompensationEvent(accountId, reason);
-    }
-
-    /** Publishes a KYC initiation event to the banking KYC topic to trigger the KYC verification workflow. */
-    private void publishKycInitiationEvent(String accountId) {
-        try {
-            Map<String, Object> event = new HashMap<>();
-            event.put("accountId", accountId);
-            event.put("eventType", "KYC_INITIATION_REQUESTED");
-            event.put("timestamp", java.time.LocalDateTime.now().toString());
-            eventPublisher.publish("banking.kyc.initiation", accountId, event);
-        } catch (Exception e) {
-            log.error("Failed to publish KYC initiation event for account: {}", accountId, e);
-        }
-    }
-
-    /** Publishes a fraud check request event to the banking fraud check topic. */
-    private void publishFraudCheckEvent(String accountId) {
-        try {
-            Map<String, Object> event = new HashMap<>();
-            event.put("accountId", accountId);
-            event.put("eventType", "FRAUD_CHECK_REQUESTED");
-            event.put("timestamp", java.time.LocalDateTime.now().toString());
-            eventPublisher.publish("banking.fraud.check", accountId, event);
-        } catch (Exception e) {
-            log.error("Failed to publish fraud check event for account: {}", accountId, e);
-        }
     }
 
     /** Publishes an account activation notification event to the notifications topic. */

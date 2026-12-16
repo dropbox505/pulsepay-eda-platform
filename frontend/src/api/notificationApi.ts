@@ -19,6 +19,8 @@ interface BackendNotification {
   createdAt?: string;
   sentAt?: string;
   failureReason?: string;
+  read?: boolean;
+  readAt?: string;
 }
 
 function mapNotification(r: BackendNotification): NotificationItem {
@@ -30,7 +32,7 @@ function mapNotification(r: BackendNotification): NotificationItem {
     title: r.subject ?? (r.message ? r.message.substring(0, 60) : 'Notification'),
     message: r.message ?? '',
     // Backend tracks delivery status, not read status — treat SENT/DELIVERED as read
-    read,
+    read: r.read ?? read,
     createdAt: r.createdAt ?? r.sentAt ?? new Date().toISOString(),
     icon: r.notificationType?.toLowerCase() ?? 'system',
     status: normalizedStatus as NotificationItem['status'],
@@ -132,13 +134,14 @@ export async function markAsRead(id: string): Promise<void> {
     notifications = notifications.map((n) => n.id === id ? { ...n, read: true } : n);
     return;
   }
+  await apiClient.post(`/notifications/${id}/read`);
   locallyReadNotificationIds.add(id);
   backendNotificationCache = backendNotificationCache.map((notification) =>
     notification.id === id ? { ...notification, read: true } : notification
   );
 }
 
-export async function markAllAsRead(): Promise<void> {
+export async function markAllAsRead(accountId?: string): Promise<void> {
   if (DEMO_MODE) {
     await delay(400);
     notifications = notifications.map((n) => {
@@ -150,6 +153,9 @@ export async function markAllAsRead(): Promise<void> {
       return { ...n, read: true };
     });
     return;
+  }
+  if (accountId) {
+    await apiClient.post(`/notifications/account/${accountId}/read-all`);
   }
   notifications = notifications.map((n) => ({ ...n, read: true }));
 }

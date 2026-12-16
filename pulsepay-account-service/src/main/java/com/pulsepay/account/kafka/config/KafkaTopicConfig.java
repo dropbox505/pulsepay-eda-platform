@@ -30,11 +30,7 @@ public class KafkaTopicConfig {
             t(KafkaTopics.ACCOUNT_CLOSED, STD),
             t(KafkaTopics.ACCOUNT_SUSPENDED, STD),
             t(KafkaTopics.ACCOUNT_BALANCE_UPDATED, STD),
-            // Routing topics published by account-service to trigger downstream flows
-//            t("banking.kyc.initiation", STD),
-//            t("banking.fraud.check", STD),
-//            t("banking.notifications.account", STD),
-//            t("pulsepay.account.compensation", STD),
+            // Routing topics published by account-service
             
             t(KafkaTopics.KYC_INITIATED, STD),
             t(KafkaTopics.ACCOUNT_FRAUD_CHECKED, STD),
@@ -56,11 +52,7 @@ public class KafkaTopicConfig {
             d(KafkaTopics.ACCOUNT_KYC_COMPLETED_DLT),
             d(KafkaTopics.ACCOUNT_FRAUD_CHECKED_DLT),
             d(KafkaTopics.SAGA_ACCOUNT_OPENING_COMPLETED_DLT),
-            d(KafkaTopics.SAGA_ACCOUNT_OPENING_FAILED_DLT),
-            d("banking.kyc.initiation.DLT"),
-            d("banking.fraud.check.DLT"),
-            d("banking.notifications.account.DLT"),
-            d("pulsepay.account.compensation.DLT")
+            d(KafkaTopics.SAGA_ACCOUNT_OPENING_FAILED_DLT)
         );
     }
 

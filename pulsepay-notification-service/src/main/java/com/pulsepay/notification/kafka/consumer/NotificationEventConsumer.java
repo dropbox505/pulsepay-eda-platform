@@ -129,6 +129,7 @@ public class NotificationEventConsumer {
         } catch (Exception e) {
             log.error("Error processing AccountOpenedEvent from topic={}, partition={}, offset={}: {}",
                     record.topic(), record.partition(), record.offset(), e.getMessage(), e);
+            throw new RuntimeException("Failed to process AccountOpenedEvent", e);
         }
     }
 
@@ -228,6 +229,7 @@ public class NotificationEventConsumer {
         } catch (Exception e) {
             log.error("Error processing KycCompletedEvent from topic={}, partition={}, offset={}: {}",
                     record.topic(), record.partition(), record.offset(), e.getMessage(), e);
+            throw new RuntimeException("Failed to process KycCompletedEvent", e);
         }
     }
 
@@ -317,6 +319,7 @@ public class NotificationEventConsumer {
         } catch (Exception e) {
             log.error("Error processing FraudCheckedEvent from topic={}, partition={}, offset={}: {}",
                     record.topic(), record.partition(), record.offset(), e.getMessage(), e);
+            throw new RuntimeException("Failed to process FraudCheckedEvent", e);
         }
     }
 
@@ -404,6 +407,7 @@ public class NotificationEventConsumer {
         } catch (Exception e) {
             log.error("Error processing NotificationRequestedEvent from topic={}, partition={}, offset={}: {}",
                     record.topic(), record.partition(), record.offset(), e.getMessage(), e);
+            throw new RuntimeException("Failed to process NotificationRequestedEvent", e);
         }
     }
 }

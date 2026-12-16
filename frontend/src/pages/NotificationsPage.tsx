@@ -80,7 +80,7 @@ const NotificationsPage: React.FC = () => {
   });
 
   const markAllMutation = useMutation({
-    mutationFn: markAllAsRead,
+    mutationFn: () => markAllAsRead(accountId),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['notifications'] }),
   });
 

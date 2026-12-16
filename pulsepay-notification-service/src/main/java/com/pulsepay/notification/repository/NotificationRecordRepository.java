@@ -30,4 +30,7 @@ public interface NotificationRecordRepository extends JpaRepository<Notification
 
     /** Retrieves all notification records in a given status with retry count below the specified threshold. */
     List<NotificationRecord> findByStatusAndRetryCountLessThan(NotificationStatus status, int retryCount);
+
+    /** Marks all account notifications as read through individual updates performed by the service. */
+    List<NotificationRecord> findByAccountIdAndReadFalse(String accountId);
 }
