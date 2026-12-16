@@ -62,16 +62,7 @@ spring:
       sasl.mechanism: PLAIN
       security.protocol: SASL_SSL
 
-kafka:
-  sasl:
-    username: ${KAFKA_API_KEY:}
-    password: ${KAFKA_API_SECRET:}
-  producer:
-    max-block-ms: 30000
-    request-timeout-ms: 30000
-    delivery-timeout-ms: 120000
-  admin:
-    fail-fast: false
+
 
 
 #eureka:
@@ -125,14 +116,3 @@ springdoc:
   swagger-ui:
     path: /swagger-ui.html
     display-request-duration: true
-
-logging:
-  file:
-    path: ${LOG_PATH:logs}
-  level:
-    root: INFO
-    com.pulsepay.transaction: ${APP_LOG_LEVEL:DEBUG}
-    org.springframework: WARN
-    org.hibernate: WARN
-    org.apache.kafka: INFO
-    org.springframework.kafka: INFO

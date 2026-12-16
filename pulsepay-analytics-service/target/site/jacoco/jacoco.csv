@@ -1,6 +1,0 @@
-GROUP,PACKAGE,CLASS,INSTRUCTION_MISSED,INSTRUCTION_COVERED,BRANCH_MISSED,BRANCH_COVERED,LINE_MISSED,LINE_COVERED,COMPLEXITY_MISSED,COMPLEXITY_COVERED,METHOD_MISSED,METHOD_COVERED
-Analytics Service,com.pulsepay.analytics.model,JourneyStatus,0,21,0,0,0,4,0,1,0,1
-Analytics Service,com.pulsepay.analytics.controller,AnalyticsController,0,52,0,0,0,13,0,5,0,5
-Analytics Service,com.pulsepay.analytics.kafka.consumer,AnalyticsEventConsumer.new TypeReference() {...},3,0,0,0,1,0,1,0,1,0
-Analytics Service,com.pulsepay.analytics.kafka.consumer,AnalyticsEventConsumer.new TypeReference() {...},3,0,0,0,1,0,1,0,1,0
-Analytics Service,com.pulsepay.analytics.kafka.consumer,AnalyticsEventConsumer,1365,592,133,27,290,122,93,14,17,10

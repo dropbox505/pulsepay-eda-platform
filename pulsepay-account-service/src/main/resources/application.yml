@@ -9,17 +9,6 @@ spring:
   application:
     name: pulsepay-account-service
 
-logging:
-  file:
-    path: ${LOG_PATH:logs}
-  level:
-    root: INFO
-    com.pulsepay.account: ${APP_LOG_LEVEL:DEBUG}
-    org.springframework: WARN
-    org.hibernate: WARN
-    org.apache.kafka: INFO
-    org.springframework.kafka: INFO
-
 server:
   port: 8081
   shutdown: graceful
@@ -77,20 +66,3 @@ cors:
   allowed-origins:
     - http://localhost:3000
     - http://localhost:4200
-
-# ---------------------------------------------------------------------------
-# Kafka — base defaults (overridden per environment in application-{profile}.yml)
-# Credentials are read from KAFKA_API_KEY / KAFKA_API_SECRET env vars.
-# Empty defaults here mean no SASL is applied when the env vars are absent
-# (allows local plain-text Kafka without any changes to this file).
-# ---------------------------------------------------------------------------
-kafka:
-  sasl:
-    username: ${KAFKA_API_KEY:}
-    password: ${KAFKA_API_SECRET:}
-  producer:
-    max-block-ms: 30000
-    request-timeout-ms: 30000
-    delivery-timeout-ms: 120000
-  admin:
-    fail-fast: false

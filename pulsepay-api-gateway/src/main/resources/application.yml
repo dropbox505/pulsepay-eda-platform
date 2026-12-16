@@ -356,22 +356,3 @@ jwt:
   issuer: pulsepay-eda-platform
   audience: pulsepay-api
   clock-skew-seconds: 30
-
-# ----------------------------------------------------------------
-# Logging
-# ----------------------------------------------------------------
-logging:
-  file:
-    path: ${LOG_PATH:logs}
-  level:
-    root: INFO
-    com.pulsepay.gateway: ${APP_LOG_LEVEL:DEBUG}
-    com.pulsepay: INFO
-    org.springframework: WARN
-    org.springframework.cloud.gateway: WARN
-    org.springframework.security: WARN
-    org.hibernate: WARN
-    org.apache.kafka: INFO
-    org.springframework.kafka: INFO
-    io.github.resilience4j: INFO
-    reactor.netty: WARN
