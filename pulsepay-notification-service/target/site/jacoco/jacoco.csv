@@ -1,0 +1,10 @@
+GROUP,PACKAGE,CLASS,INSTRUCTION_MISSED,INSTRUCTION_COVERED,BRANCH_MISSED,BRANCH_COVERED,LINE_MISSED,LINE_COVERED,COMPLEXITY_MISSED,COMPLEXITY_COVERED,METHOD_MISSED,METHOD_COVERED
+Notification Service,com.pulsepay.notification.controller,NotificationController,5,179,2,4,1,36,2,9,0,7
+Notification Service,com.pulsepay.notification.controller,NotificationController.ResourceNotFoundException,0,4,0,0,0,2,0,1,0,1
+Notification Service,com.pulsepay.notification.service,EmailTemplateService,0,68,0,0,0,11,0,6,0,6
+Notification Service,com.pulsepay.notification.kafka.consumer,NotificationEventConsumer,185,714,9,17,32,205,9,10,0,5
+Notification Service,com.pulsepay.notification.kafka.producer,NotificationEventPublisher,48,4,4,0,16,1,6,1,4,1
+Notification Service,com.pulsepay.notification.events,NotificationFailedEvent,0,36,0,0,0,1,0,1,0,1
+Notification Service,com.pulsepay.notification.events,NotificationDeliveredEvent,2,38,1,1,0,3,1,1,0,1
+Notification Service,com.pulsepay.notification.entity,NotificationStatus,0,27,0,0,0,5,0,1,0,1
+Notification Service,com.pulsepay.notification.entity,NotificationType,0,21,0,0,0,4,0,1,0,1

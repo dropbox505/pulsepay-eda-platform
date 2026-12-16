@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RefreshTokenService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">PulsePay User Service</a> &gt; <a href="index.source.html" class="el_package">com.pulsepay.user.service</a> &gt; <span class="el_source">RefreshTokenService.java</span></div><h1>RefreshTokenService.java</h1><pre class="source lang-java linenums">package com.pulsepay.user.service;
+
+import com.pulsepay.user.entity.RefreshToken;
+import com.pulsepay.user.entity.User;
+import com.pulsepay.user.exception.InvalidTokenException;
+import com.pulsepay.user.repository.RefreshTokenRepository;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+import java.util.UUID;
+
+/**
+ * Service managing refresh token lifecycle including creation, validation, revocation, and scheduled cleanup.
+ *
+ * @author hamaridi
+ * @date 11-12-2026
+ */
+<span class="fc" id="L24">@Slf4j</span>
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class RefreshTokenService {
+
+	private final RefreshTokenRepository refreshTokenRepository;
+
+	@Value(&quot;${jwt.refresh-token.expiration}&quot;)
+	private long refreshTokenExpiration;
+
+	/** Revokes any existing refresh tokens for the user and creates a new one with the configured expiry. */
+	public RefreshToken create(User user) {
+<span class="fc" id="L37">		refreshTokenRepository.revokeAllByUser(user);</span>
+<span class="fc" id="L38">		return refreshTokenRepository.save(RefreshToken.builder().token(UUID.randomUUID().toString()).user(user)</span>
+<span class="fc" id="L39">				.expiresAt(Instant.now().plusMillis(refreshTokenExpiration)).revoked(false).build());</span>
+	}
+
+	/** Finds the refresh token by value and validates it is neither revoked nor expired. */
+	@Transactional(readOnly = true)
+	public RefreshToken findAndValidate(String token) {
+<span class="fc" id="L45">		RefreshToken rt = refreshTokenRepository.findByToken(token)</span>
+<span class="fc" id="L46">				.orElseThrow(() -&gt; new InvalidTokenException(&quot;Refresh token not found&quot;));</span>
+<span class="fc bfc" id="L47" title="All 2 branches covered.">		if (rt.isRevoked())</span>
+<span class="fc" id="L48">			throw new InvalidTokenException(&quot;Refresh token has been revoked&quot;);</span>
+<span class="fc bfc" id="L49" title="All 2 branches covered.">		if (rt.isExpired())</span>
+<span class="fc" id="L50">			throw new InvalidTokenException(&quot;Refresh token has expired. Please login again.&quot;);</span>
+<span class="fc" id="L51">		return rt;</span>
+	}
+
+	/** Revokes the specific refresh token by setting its revoked flag to true. */
+	public void revokeByToken(String token) {
+<span class="fc bfc" id="L56" title="All 4 branches covered.">		if (token == null || token.isBlank())</span>
+<span class="fc" id="L57">			return;</span>
+<span class="fc" id="L58">		refreshTokenRepository.findByToken(token).ifPresent(rt -&gt; {</span>
+<span class="fc" id="L59">			rt.setRevoked(true);</span>
+<span class="fc" id="L60">			refreshTokenRepository.save(rt);</span>
+<span class="fc" id="L61">		});</span>
+<span class="fc" id="L62">	}</span>
+
+	/** Revokes all active refresh tokens belonging to the given user. */
+	public void revokeAllByUser(User user) {
+<span class="fc" id="L66">		refreshTokenRepository.revokeAllByUser(user);</span>
+<span class="fc" id="L67">	}</span>
+
+	/** Scheduled daily at 03:00 to delete all revoked and expired refresh tokens from the database. */
+	@Scheduled(cron = &quot;0 0 3 * * *&quot;)
+	public void cleanup() {
+<span class="fc" id="L72">		refreshTokenRepository.deleteExpiredAndRevoked();</span>
+<span class="fc" id="L73">		log.info(&quot;Cleaned up expired/revoked refresh tokens&quot;);</span>
+<span class="fc" id="L74">	}</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

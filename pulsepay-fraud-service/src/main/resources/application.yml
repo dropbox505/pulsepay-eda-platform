@@ -44,6 +44,17 @@ spring:
       port: ${REDIS_PORT:6379}
       timeout: 2000ms
 
+kafka:
+  sasl:
+    username: ${KAFKA_API_KEY:}
+    password: ${KAFKA_API_SECRET:}
+  producer:
+    max-block-ms: 30000
+    request-timeout-ms: 30000
+    delivery-timeout-ms: 120000
+  admin:
+    fail-fast: false
+
 server:
   port: 8084
 
@@ -83,3 +94,14 @@ resilience4j:
       fraudEvaluation:
         max-attempts: 3
         wait-duration: 1s
+
+logging:
+  file:
+    path: ${LOG_PATH:logs}
+  level:
+    root: INFO
+    com.pulsepay.fraud: ${APP_LOG_LEVEL:DEBUG}
+    org.springframework: WARN
+    org.hibernate: WARN
+    org.apache.kafka: INFO
+    org.springframework.kafka: INFO

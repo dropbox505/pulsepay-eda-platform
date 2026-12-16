@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>TransactionEventPublisher.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Transaction Service</a> &gt; <a href="index.source.html" class="el_package">com.pulsepay.transaction.kafka.producer</a> &gt; <span class="el_source">TransactionEventPublisher.java</span></div><h1>TransactionEventPublisher.java</h1><pre class="source lang-java linenums">package com.pulsepay.transaction.kafka.producer;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.pulsepay.transaction.event.TransactionCompletedEvent;
+import com.pulsepay.transaction.event.TransactionFailedEvent;
+import com.pulsepay.transaction.event.TransactionInitiatedEvent;
+import com.pulsepay.transaction.event.TransactionReversedEvent;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.stereotype.Component;
+
+import java.util.concurrent.TimeUnit;
+
+/**
+ * Kafka event publisher responsible for serializing and sending transaction lifecycle events to Kafka topics.
+ *
+ * @author hamaridi
+ * @date 11-12-2026
+ */
+@Component
+@RequiredArgsConstructor
+<span class="fc" id="L24">@Slf4j</span>
+public class TransactionEventPublisher {
+
+    public static final String TOPIC_INITIATED = &quot;pulsepay.transaction.initiated&quot;;
+    public static final String TOPIC_COMPLETED = &quot;pulsepay.transaction.completed&quot;;
+    public static final String TOPIC_FAILED    = &quot;pulsepay.transaction.failed&quot;;
+    public static final String TOPIC_REVERSED  = &quot;pulsepay.transaction.reversed&quot;;
+
+    private final KafkaTemplate&lt;String, String&gt; kafkaTemplate;
+    private final ObjectMapper objectMapper;
+
+    /** Publishes a TransactionInitiatedEvent to the transaction initiated Kafka topic. */
+    public void publishTransactionInitiated(TransactionInitiatedEvent event) {
+<span class="fc" id="L37">        send(TOPIC_INITIATED, event.transactionId().toString(), event);</span>
+<span class="fc" id="L38">    }</span>
+
+    /** Publishes a TransactionCompletedEvent to the transaction completed Kafka topic. */
+    public void publishTransactionCompleted(TransactionCompletedEvent event) {
+<span class="fc" id="L42">        send(TOPIC_COMPLETED, event.transactionId().toString(), event);</span>
+<span class="fc" id="L43">    }</span>
+
+    /** Publishes a TransactionFailedEvent to the transaction failed Kafka topic. */
+    public void publishTransactionFailed(TransactionFailedEvent event) {
+<span class="fc" id="L47">        send(TOPIC_FAILED, event.transactionId().toString(), event);</span>
+<span class="fc" id="L48">    }</span>
+
+    /** Publishes a TransactionReversedEvent to the transaction reversed Kafka topic. */
+    public void publishTransactionReversed(TransactionReversedEvent event) {
+<span class="fc" id="L52">        send(TOPIC_REVERSED, event.transactionId().toString(), event);</span>
+<span class="fc" id="L53">    }</span>
+
+    /** Publishes a pre-serialized raw JSON payload to the specified Kafka topic using the given key. */
+    public void publishRaw(String topic, String key, String payload) {
+        try {
+<span class="fc" id="L58">            kafkaTemplate.send(topic, key, payload).get(30, TimeUnit.SECONDS);</span>
+<span class="fc" id="L59">            log.debug(&quot;Published raw event key={} to topic={}&quot;, key, topic);</span>
+<span class="nc" id="L60">        } catch (Exception ex) {</span>
+<span class="nc" id="L61">            throw new RuntimeException(&quot;Failed to publish raw event to &quot; + topic, ex);</span>
+<span class="fc" id="L62">        }</span>
+<span class="fc" id="L63">    }</span>
+
+    /** Serializes the given event object to JSON and sends it to the specified Kafka topic. */
+    private void send(String topic, String key, Object event) {
+        try {
+<span class="fc" id="L68">            String payload = objectMapper.writeValueAsString(event);</span>
+<span class="fc" id="L69">            kafkaTemplate.send(topic, key, payload)</span>
+<span class="fc" id="L70">                    .thenAccept(r -&gt; log.debug(&quot;Published event key={} to topic={}&quot;, key, topic))</span>
+<span class="fc" id="L71">                    .exceptionally(ex -&gt; {</span>
+<span class="nc" id="L72">                        log.error(&quot;Failed to publish event to {}: {}&quot;, topic, ex.getMessage());</span>
+<span class="nc" id="L73">                        return null;</span>
+                    });
+<span class="fc" id="L75">        } catch (JsonProcessingException e) {</span>
+<span class="fc" id="L76">            throw new RuntimeException(&quot;Failed to serialize event for topic &quot; + topic, e);</span>
+<span class="fc" id="L77">        }</span>
+<span class="fc" id="L78">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

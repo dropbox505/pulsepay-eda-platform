@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>KycController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">KYC Service</a> &gt; <a href="index.source.html" class="el_package">com.pulsepay.kyc.controller</a> &gt; <span class="el_source">KycController.java</span></div><h1>KycController.java</h1><pre class="source lang-java linenums">package com.pulsepay.kyc.controller;
+
+import com.pulsepay.kyc.dto.KycRecordDto;
+import com.pulsepay.kyc.dto.KycStatusResponse;
+import com.pulsepay.kyc.dto.ManualReviewRequest;
+import com.pulsepay.kyc.entity.KycRecord;
+import com.pulsepay.kyc.mapper.KycMapper;
+import com.pulsepay.kyc.service.KycApplicationService;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.*;
+
+/**
+ * REST controller exposing KYC management endpoints including status retrieval, document submission, and manual review approval.
+ *
+ * @author hamaridi
+ * @date 11-12-2026
+ */
+@RestController
+@RequestMapping(&quot;/api/v1/kyc&quot;)
+@RequiredArgsConstructor
+<span class="fc" id="L36">@Slf4j</span>
+@Tag(name = &quot;KYC Management&quot;, description = &quot;API for KYC status management and manual review&quot;)
+@SecurityRequirement(name = &quot;bearerAuth&quot;)
+public class KycController {
+
+    private final KycApplicationService kycApplicationService;
+    private final KycMapper kycMapper;
+
+    /** Simple DTO record carrying the document type and URL for a document submission request. */
+<span class="fc" id="L45">    public record DocumentSubmitRequest(String documentType, String documentUrl) {}</span>
+
+    /** Retrieves the KYC verification status for the specified account. */
+    @GetMapping(&quot;/status/{accountId}&quot;)
+    @Operation(summary = &quot;Get KYC status&quot;, description = &quot;Retrieve KYC status for a given account ID&quot;)
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = &quot;200&quot;, description = &quot;KYC status retrieved successfully&quot;),
+            @ApiResponse(responseCode = &quot;404&quot;, description = &quot;KYC record not found&quot;),
+            @ApiResponse(responseCode = &quot;401&quot;, description = &quot;Unauthorized&quot;)
+    })
+    public ResponseEntity&lt;KycStatusResponse&gt; getKycStatus(
+            @Parameter(description = &quot;Account ID&quot;, required = true)
+            @PathVariable String accountId) {
+<span class="fc" id="L58">        log.info(&quot;GET /api/v1/kyc/status/{}&quot;, accountId);</span>
+<span class="fc" id="L59">        KycRecord kycRecord = kycApplicationService.getKycStatus(accountId);</span>
+<span class="fc" id="L60">        return ResponseEntity.ok(kycMapper.toStatusResponse(kycRecord));</span>
+    }
+
+    /** Approves a KYC manual review for the specified KYC ID, restricted to KYC_OFFICER role. */
+    @PostMapping(&quot;/manual-review/{kycId}&quot;)
+    @PreAuthorize(&quot;hasRole('KYC_OFFICER')&quot;)
+    @Operation(summary = &quot;Approve manual review&quot;, description = &quot;Approve a KYC record that is in MANUAL_REVIEW status&quot;)
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = &quot;200&quot;, description = &quot;Manual review approved&quot;),
+            @ApiResponse(responseCode = &quot;400&quot;, description = &quot;KYC record not in MANUAL_REVIEW status&quot;),
+            @ApiResponse(responseCode = &quot;403&quot;, description = &quot;Insufficient permissions&quot;),
+            @ApiResponse(responseCode = &quot;404&quot;, description = &quot;KYC record not found&quot;)
+    })
+    public ResponseEntity&lt;KycRecordDto&gt; approveManualReview(
+            @Parameter(description = &quot;KYC ID&quot;, required = true)
+            @PathVariable String kycId,
+            @Valid @RequestBody ManualReviewRequest request,
+            Authentication authentication) {
+<span class="fc" id="L78">        log.info(&quot;POST /api/v1/kyc/manual-review/{} by {}&quot;, kycId, authentication.getName());</span>
+<span class="fc" id="L79">        KycRecord kycRecord = kycApplicationService.approveManualReview(kycId, authentication.getName());</span>
+<span class="fc" id="L80">        return ResponseEntity.ok(kycMapper.toDto(kycRecord));</span>
+    }
+
+    /** Submits a document for the specified KYC record and triggers document-uploaded event publishing. */
+    @PostMapping(&quot;/{kycId}/documents&quot;)
+    @Operation(summary = &quot;Submit KYC document&quot;, description = &quot;Submit a document for a KYC record&quot;)
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = &quot;200&quot;, description = &quot;Document submitted successfully&quot;),
+            @ApiResponse(responseCode = &quot;404&quot;, description = &quot;KYC record not found&quot;),
+            @ApiResponse(responseCode = &quot;401&quot;, description = &quot;Unauthorized&quot;)
+    })
+    public ResponseEntity&lt;KycRecord&gt; submitDocument(
+            @Parameter(description = &quot;KYC ID&quot;, required = true)
+            @PathVariable String kycId,
+            @RequestBody DocumentSubmitRequest request) {
+<span class="fc" id="L95">        log.info(&quot;POST /api/v1/kyc/{}/documents documentType={}&quot;, kycId, request.documentType());</span>
+<span class="fc" id="L96">        KycRecord updated = kycApplicationService.submitDocument(kycId, request.documentType(), request.documentUrl());</span>
+<span class="fc" id="L97">        return ResponseEntity.ok(updated);</span>
+    }
+
+    /** Returns a paginated list of all KYC records, accessible to ADMIN and KYC_OFFICER roles. */
+    @GetMapping(&quot;/records&quot;)
+    @PreAuthorize(&quot;hasAnyRole('ADMIN', 'KYC_OFFICER')&quot;)
+    @Operation(summary = &quot;Get all KYC records&quot;, description = &quot;Retrieve paginated list of all KYC records&quot;)
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = &quot;200&quot;, description = &quot;Records retrieved successfully&quot;),
+            @ApiResponse(responseCode = &quot;403&quot;, description = &quot;Insufficient permissions&quot;)
+    })
+    public ResponseEntity&lt;Page&lt;KycRecordDto&gt;&gt; getAllKycRecords(
+            @PageableDefault(size = 20, sort = &quot;createdAt&quot;) Pageable pageable) {
+<span class="fc" id="L110">        log.info(&quot;GET /api/v1/kyc/records page={}&quot;, pageable.getPageNumber());</span>
+<span class="fc" id="L111">        Page&lt;KycRecord&gt; page = kycApplicationService.getAllKycRecords(pageable);</span>
+<span class="fc" id="L112">        return ResponseEntity.ok(page.map(kycMapper::toDto));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

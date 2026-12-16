@@ -1,0 +1,12 @@
+GROUP,PACKAGE,CLASS,INSTRUCTION_MISSED,INSTRUCTION_COVERED,BRANCH_MISSED,BRANCH_COVERED,LINE_MISSED,LINE_COVERED,COMPLEXITY_MISSED,COMPLEXITY_COVERED,METHOD_MISSED,METHOD_COVERED
+KYC Service,com.pulsepay.kyc.entity,KycRecord,20,0,0,0,8,0,3,0,3,0
+KYC Service,com.pulsepay.kyc.entity,KycStatus,0,33,0,0,0,6,0,1,0,1
+KYC Service,com.pulsepay.kyc.entity,StepType,33,0,0,0,6,0,1,0,1,0
+KYC Service,com.pulsepay.kyc.entity,StepStatus,27,0,0,0,5,0,1,0,1,0
+KYC Service,com.pulsepay.kyc.events,KycInitiatedEvent,0,30,0,0,0,1,0,1,0,1
+KYC Service,com.pulsepay.kyc.events,KycManualReviewRequestedEvent,4,40,2,2,0,4,2,1,0,1
+KYC Service,com.pulsepay.kyc.events,KycDocumentUploadedEvent,0,36,0,0,0,1,0,1,0,1
+KYC Service,com.pulsepay.kyc.controller,KycController.DocumentSubmitRequest,0,9,0,0,0,1,0,1,0,1
+KYC Service,com.pulsepay.kyc.controller,KycController,0,77,0,0,0,13,0,5,0,5
+KYC Service,com.pulsepay.kyc.kafka.producer,KycEventPublisher,217,4,8,0,47,1,12,1,8,1
+KYC Service,com.pulsepay.kyc.kafka.consumer,AccountOpenedConsumer,49,160,4,4,11,36,4,5,1,4

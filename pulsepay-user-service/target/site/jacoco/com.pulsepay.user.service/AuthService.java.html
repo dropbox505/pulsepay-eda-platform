@@ -1,0 +1,272 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AuthService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">PulsePay User Service</a> &gt; <a href="index.source.html" class="el_package">com.pulsepay.user.service</a> &gt; <span class="el_source">AuthService.java</span></div><h1>AuthService.java</h1><pre class="source lang-java linenums">package com.pulsepay.user.service;
+
+import com.pulsepay.user.dto.request.*;
+import com.pulsepay.user.dto.response.AuthResponse;
+import com.pulsepay.user.dto.response.OtpSentResponse;
+import com.pulsepay.user.entity.PasswordResetToken;
+import com.pulsepay.user.entity.RefreshToken;
+import com.pulsepay.user.entity.User;
+import com.pulsepay.user.enums.UserStatus;
+import com.pulsepay.user.event.PasswordResetEvent;
+import com.pulsepay.user.event.UserLoginEvent;
+import com.pulsepay.user.event.UserLogoutEvent;
+import com.pulsepay.user.exception.InvalidCredentialsException;
+import com.pulsepay.user.exception.InvalidTokenException;
+import com.pulsepay.user.exception.UserNotFoundException;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+
+/**
+ * Service orchestrating authentication flows including OTP login, password login, token refresh, password reset, and logout.
+ *
+ * @author hamaridi
+ * @date 11-12-2026
+ */
+<span class="fc" id="L34">@Slf4j</span>
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class AuthService {
+
+    private final UserService userService;
+    private final OtpService otpService;
+    private final JwtService jwtService;
+    private final RefreshTokenService refreshTokenService;
+    private final PasswordResetService passwordResetService;
+    private final KafkaNotificationService kafkaNotificationService;
+    private final PasswordEncoder passwordEncoder;
+    private final StringRedisTemplate redis;
+
+    private static final String BLACKLIST_PREFIX = &quot;token:blacklist:&quot;;
+
+    @Value(&quot;${app.password-reset.base-url:http://localhost:3000}&quot;)
+    private String passwordResetBaseUrl;
+
+    @Value(&quot;${jwt.access-token.expiration}&quot;)
+    private long accessTokenExpiration;
+
+    /** Sends an OTP to the phone number in the request and returns dispatch confirmation details. */
+    public OtpSentResponse sendOtp(SendOtpRequest req) {
+<span class="fc" id="L59">        otpService.sendOtp(req.phoneNumber());</span>
+<span class="fc" id="L60">        log.info(&quot;OTP sent to {}&quot;, req.phoneNumber());</span>
+<span class="fc" id="L61">        return OtpSentResponse.builder()</span>
+<span class="fc" id="L62">                .phoneNumber(req.phoneNumber())</span>
+<span class="fc" id="L63">                .message(&quot;OTP sent successfully&quot;)</span>
+<span class="fc" id="L64">                .expiresIn(300)</span>
+<span class="fc" id="L65">                .build();</span>
+    }
+
+    /** Verifies the OTP code, activates the user's phone, and issues JWT tokens upon successful verification. */
+    public AuthResponse verifyOtpAndLogin(VerifyOtpRequest req) {
+<span class="fc" id="L70">        boolean verified = otpService.verifyOtp(req.phoneNumber(), req.otpCode());</span>
+<span class="fc bfc" id="L71" title="All 2 branches covered.">        if (!verified) {</span>
+<span class="fc" id="L72">            throw new InvalidCredentialsException(&quot;Invalid OTP code. Please try again.&quot;);</span>
+        }
+
+        User user;
+        try {
+<span class="fc" id="L77">            user = userService.findByPhoneNumber(req.phoneNumber());</span>
+<span class="fc" id="L78">        } catch (UserNotFoundException ex) {</span>
+<span class="fc" id="L79">            throw new InvalidCredentialsException(&quot;No account found for this phone number. Please register first.&quot;);</span>
+<span class="fc" id="L80">        }</span>
+
+<span class="fc bfc" id="L82" title="All 2 branches covered.">        if (user.getStatus() == UserStatus.SUSPENDED) {</span>
+<span class="fc" id="L83">            throw new InvalidCredentialsException(&quot;Your account has been suspended. Please contact support.&quot;);</span>
+        }
+
+<span class="pc bpc" id="L86" title="1 of 2 branches missed.">        if (!user.isPhoneVerified()) {</span>
+<span class="fc" id="L87">            user.setPhoneVerified(true);</span>
+<span class="fc" id="L88">            user.setStatus(UserStatus.ACTIVE);</span>
+        }
+
+<span class="fc" id="L91">        otpService.invalidate(req.phoneNumber());</span>
+
+<span class="fc" id="L93">        user.setLastLoginAt(Instant.now());</span>
+
+<span class="fc" id="L95">        String accessToken = jwtService.generateAccessToken(user);</span>
+<span class="fc" id="L96">        RefreshToken refreshToken = refreshTokenService.create(user);</span>
+
+<span class="fc" id="L98">        publishLoginEvent(user, &quot;OTP&quot;);</span>
+
+<span class="fc" id="L100">        return AuthResponse.builder()</span>
+<span class="fc" id="L101">                .accessToken(accessToken)</span>
+<span class="fc" id="L102">                .refreshToken(refreshToken.getToken())</span>
+<span class="fc" id="L103">                .expiresIn(accessTokenExpiration / 1000)</span>
+<span class="fc" id="L104">                .userId(user.getId())</span>
+<span class="fc" id="L105">                .email(user.getEmail())</span>
+<span class="fc" id="L106">                .fullName(user.getFullName())</span>
+<span class="fc" id="L107">                .roles(List.of(&quot;ROLE_CUSTOMER&quot;))</span>
+<span class="fc" id="L108">                .build();</span>
+    }
+
+    /** Authenticates the user with email and password and issues JWT tokens on success. */
+    public AuthResponse login(LoginRequest req) {
+        User user;
+        try {
+<span class="fc" id="L115">            user = userService.findByEmail(req.email());</span>
+<span class="fc" id="L116">        } catch (UserNotFoundException ex) {</span>
+<span class="fc" id="L117">            throw new InvalidCredentialsException(&quot;Invalid email or password&quot;);</span>
+<span class="fc" id="L118">        }</span>
+
+<span class="fc bfc" id="L120" title="All 2 branches covered.">        if (!passwordEncoder.matches(req.password(), user.getPasswordHash())) {</span>
+<span class="fc" id="L121">            throw new InvalidCredentialsException(&quot;Invalid email or password&quot;);</span>
+        }
+
+<span class="fc bfc" id="L124" title="All 2 branches covered.">        if (user.getStatus() == UserStatus.PENDING_VERIFICATION) {</span>
+<span class="fc" id="L125">            throw new InvalidCredentialsException(&quot;Account not yet verified. Please verify your phone number.&quot;);</span>
+        }
+<span class="fc bfc" id="L127" title="All 2 branches covered.">        if (user.getStatus() == UserStatus.SUSPENDED) {</span>
+<span class="fc" id="L128">            throw new InvalidCredentialsException(&quot;Your account has been suspended. Please contact support.&quot;);</span>
+        }
+
+<span class="fc" id="L131">        user.setLastLoginAt(Instant.now());</span>
+
+<span class="fc" id="L133">        String accessToken = jwtService.generateAccessToken(user);</span>
+<span class="fc" id="L134">        RefreshToken refreshToken = refreshTokenService.create(user);</span>
+
+<span class="fc" id="L136">        publishLoginEvent(user, &quot;PASSWORD&quot;);</span>
+
+<span class="fc" id="L138">        return AuthResponse.builder()</span>
+<span class="fc" id="L139">                .accessToken(accessToken)</span>
+<span class="fc" id="L140">                .refreshToken(refreshToken.getToken())</span>
+<span class="fc" id="L141">                .expiresIn(accessTokenExpiration / 1000)</span>
+<span class="fc" id="L142">                .userId(user.getId())</span>
+<span class="fc" id="L143">                .email(user.getEmail())</span>
+<span class="fc" id="L144">                .fullName(user.getFullName())</span>
+<span class="fc" id="L145">                .roles(List.of(&quot;ROLE_CUSTOMER&quot;))</span>
+<span class="fc" id="L146">                .build();</span>
+    }
+
+    /** Validates the refresh token, rotates it, and issues a new access token. */
+    public AuthResponse refreshToken(RefreshTokenRequest req) {
+<span class="fc" id="L151">        RefreshToken rt = refreshTokenService.findAndValidate(req.refreshToken());</span>
+<span class="fc" id="L152">        User user = rt.getUser();</span>
+
+        // Revoke the old token before issuing a new one — prevents an attacker
+        // who stole the old refresh token from continuing to use it after rotation.
+<span class="fc" id="L156">        refreshTokenService.revokeByToken(rt.getToken());</span>
+
+<span class="fc" id="L158">        String newAccessToken = jwtService.generateAccessToken(user);</span>
+<span class="fc" id="L159">        RefreshToken newRefreshToken = refreshTokenService.create(user);</span>
+
+<span class="fc" id="L161">        return AuthResponse.builder()</span>
+<span class="fc" id="L162">                .accessToken(newAccessToken)</span>
+<span class="fc" id="L163">                .refreshToken(newRefreshToken.getToken())</span>
+<span class="fc" id="L164">                .expiresIn(accessTokenExpiration / 1000)</span>
+<span class="fc" id="L165">                .userId(user.getId())</span>
+<span class="fc" id="L166">                .email(user.getEmail())</span>
+<span class="fc" id="L167">                .fullName(user.getFullName())</span>
+<span class="fc" id="L168">                .roles(List.of(&quot;ROLE_CUSTOMER&quot;))</span>
+<span class="fc" id="L169">                .build();</span>
+    }
+
+    /** Creates a password reset token and publishes a password-reset event with the reset URL. */
+    public void forgotPassword(ForgotPasswordRequest req) {
+        User user;
+        try {
+<span class="fc" id="L176">            user = userService.findByEmail(req.email());</span>
+<span class="fc" id="L177">        } catch (UserNotFoundException ex) {</span>
+<span class="fc" id="L178">            log.warn(&quot;Forgot password requested for unknown email: {}&quot;, req.email());</span>
+<span class="fc" id="L179">            return;</span>
+<span class="fc" id="L180">        }</span>
+
+<span class="fc" id="L182">        PasswordResetToken token = passwordResetService.createToken(user);</span>
+
+        // Build the full reset URL here so the raw token value never travels on
+        // the Kafka bus. The notification service embeds the URL in the email directly.
+<span class="fc" id="L186">        String resetUrl = passwordResetBaseUrl + &quot;/reset-password?token=&quot; + token.getToken();</span>
+
+<span class="fc" id="L188">        kafkaNotificationService.publishPasswordReset(PasswordResetEvent.builder()</span>
+<span class="fc" id="L189">                .userId(user.getId())</span>
+<span class="fc" id="L190">                .email(user.getEmail())</span>
+<span class="fc" id="L191">                .fullName(user.getFullName())</span>
+<span class="fc" id="L192">                .resetUrl(resetUrl)</span>
+<span class="fc" id="L193">                .requestedAt(Instant.now())</span>
+<span class="fc" id="L194">                .build());</span>
+
+<span class="fc" id="L196">        log.info(&quot;Password reset requested for userId={}&quot;, user.getId());</span>
+<span class="fc" id="L197">    }</span>
+
+    /** Validates the reset token, updates the user's password, and revokes all refresh tokens. */
+    public void resetPassword(ResetPasswordRequest req) {
+<span class="fc" id="L201">        PasswordResetToken token = passwordResetService.findAndValidate(req.resetToken());</span>
+<span class="fc" id="L202">        User user = token.getUser();</span>
+
+<span class="fc" id="L204">        user.setPasswordHash(passwordEncoder.encode(req.newPassword()));</span>
+
+<span class="fc" id="L206">        passwordResetService.markUsed(token);</span>
+<span class="fc" id="L207">        refreshTokenService.revokeAllByUser(user);</span>
+
+<span class="fc" id="L209">        log.info(&quot;Password reset completed for userId={}&quot;, user.getId());</span>
+<span class="fc" id="L210">    }</span>
+
+    /** Blacklists the current access token JTI, revokes the refresh token, and publishes a logout event. */
+    public void logout(LogoutRequest req, String jti, String email) {
+<span class="pc bpc" id="L214" title="1 of 4 branches missed.">        if (jti != null &amp;&amp; !jti.isBlank()) {</span>
+<span class="fc" id="L215">            long ttlSeconds = accessTokenExpiration / 1000;</span>
+<span class="fc" id="L216">            redis.opsForValue().set(BLACKLIST_PREFIX + jti, &quot;1&quot;, Duration.ofSeconds(ttlSeconds + 60));</span>
+        }
+<span class="pc bpc" id="L218" title="1 of 4 branches missed.">        if (req != null &amp;&amp; req.refreshToken() != null) {</span>
+<span class="fc" id="L219">            refreshTokenService.revokeByToken(req.refreshToken());</span>
+        }
+<span class="fc bfc" id="L221" title="All 2 branches covered.">        if (email != null) {</span>
+            try {
+<span class="fc" id="L223">                User user = userService.findByEmail(email);</span>
+<span class="fc" id="L224">                kafkaNotificationService.publishUserLogout(UserLogoutEvent.builder()</span>
+<span class="fc" id="L225">                        .userId(user.getId())</span>
+<span class="fc" id="L226">                        .email(user.getEmail())</span>
+<span class="fc" id="L227">                        .logoutMethod(UserLogoutEvent.METHOD_SINGLE)</span>
+<span class="fc" id="L228">                        .logoutAt(Instant.now())</span>
+<span class="fc" id="L229">                        .build());</span>
+<span class="nc" id="L230">            } catch (Exception ex) {</span>
+<span class="nc" id="L231">                log.warn(&quot;Could not publish logout event for {}: {}&quot;, email, ex.getMessage());</span>
+<span class="fc" id="L232">            }</span>
+        }
+<span class="fc" id="L234">    }</span>
+
+    /** Revokes all refresh tokens for the user, blacklists the current access token, and publishes an all-devices logout event. */
+    public void logoutAll(String email, String jti) {
+<span class="fc" id="L238">        User user = userService.findByEmail(email);</span>
+
+<span class="pc bpc" id="L240" title="1 of 4 branches missed.">        if (jti != null &amp;&amp; !jti.isBlank()) {</span>
+<span class="fc" id="L241">            long ttlSeconds = accessTokenExpiration / 1000;</span>
+<span class="fc" id="L242">            redis.opsForValue().set(BLACKLIST_PREFIX + jti, &quot;1&quot;, Duration.ofSeconds(ttlSeconds + 60));</span>
+        }
+
+<span class="fc" id="L245">        refreshTokenService.revokeAllByUser(user);</span>
+
+<span class="fc" id="L247">        kafkaNotificationService.publishUserLogout(UserLogoutEvent.builder()</span>
+<span class="fc" id="L248">                .userId(user.getId())</span>
+<span class="fc" id="L249">                .email(user.getEmail())</span>
+<span class="fc" id="L250">                .logoutMethod(UserLogoutEvent.METHOD_ALL_DEVICES)</span>
+<span class="fc" id="L251">                .logoutAt(Instant.now())</span>
+<span class="fc" id="L252">                .build());</span>
+
+<span class="fc" id="L254">        log.info(&quot;All sessions revoked for userId={}&quot;, user.getId());</span>
+<span class="fc" id="L255">    }</span>
+
+    /** Returns true if the given JWT ID has been added to the Redis blacklist. */
+    public boolean isTokenBlacklisted(String jti) {
+<span class="fc" id="L259">        return Boolean.TRUE.equals(redis.hasKey(BLACKLIST_PREFIX + jti));</span>
+    }
+
+    /** Builds and publishes a UserLoginEvent for the given user and login method. */
+    private void publishLoginEvent(User user, String method) {
+<span class="fc" id="L264">        kafkaNotificationService.publishUserLogin(UserLoginEvent.builder()</span>
+<span class="fc" id="L265">                .userId(user.getId())</span>
+<span class="fc" id="L266">                .email(user.getEmail())</span>
+<span class="fc" id="L267">                .loginMethod(method)</span>
+<span class="fc" id="L268">                .loginAt(Instant.now())</span>
+<span class="fc" id="L269">                .build());</span>
+<span class="fc" id="L270">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

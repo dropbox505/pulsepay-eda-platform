@@ -55,3 +55,16 @@ management:
       enabled: true
     readinessstate:
       enabled: true
+
+logging:
+  file:
+    path: ${LOG_PATH:logs}
+  level:
+    root: INFO
+    com.pulsepay.discovery: ${APP_LOG_LEVEL:DEBUG}
+    com.netflix.eureka: WARN
+    com.netflix.discovery: WARN
+    org.springframework: WARN
+    org.springframework.cloud.netflix: WARN
+    org.hibernate: WARN
+    org.apache.kafka: INFO

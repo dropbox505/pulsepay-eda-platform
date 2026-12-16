@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AccountServiceClient.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Transaction Service</a> &gt; <a href="index.source.html" class="el_package">com.pulsepay.transaction.client</a> &gt; <span class="el_source">AccountServiceClient.java</span></div><h1>AccountServiceClient.java</h1><pre class="source lang-java linenums">package com.pulsepay.transaction.client;
+
+import org.springframework.cloud.openfeign.FeignClient;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+
+import java.util.UUID;
+
+/**
+ * Feign client interface for communicating with the pulsepay-account-service to retrieve account info and update balances.
+ *
+ * @author hamaridi
+ * @date 11-12-2026
+ */
+@FeignClient(
+    name = &quot;pulsepay-account-service&quot;,
+    fallbackFactory = AccountServiceClientFallback.class
+)
+public interface AccountServiceClient {
+
+    /** Retrieves basic account information by account UUID from the Account Service. */
+    @GetMapping(&quot;/api/v1/accounts/{accountId}&quot;)
+    AccountInfo getAccount(@PathVariable(&quot;accountId&quot;) UUID accountId);
+
+    /** Retrieves full account details including customer info by account UUID for receipt generation. */
+    @GetMapping(&quot;/api/v1/accounts/{accountId}/detail&quot;)
+    AccountDetailResponse getAccountDetail(@PathVariable(&quot;accountId&quot;) UUID accountId);
+
+    /** Sends a debit request to reduce the balance of the specified account. */
+    @PutMapping(&quot;/api/v1/accounts/{accountId}/balance/debit&quot;)
+    void debitAccount(@PathVariable(&quot;accountId&quot;) UUID accountId,
+                      @RequestHeader(&quot;Idempotency-Key&quot;) UUID idempotencyKey,
+                      @RequestBody BalanceUpdateRequest request);
+
+    /** Sends a credit request to increase the balance of the specified account. */
+    @PutMapping(&quot;/api/v1/accounts/{accountId}/balance/credit&quot;)
+    void creditAccount(@PathVariable(&quot;accountId&quot;) UUID accountId,
+                       @RequestHeader(&quot;Idempotency-Key&quot;) UUID idempotencyKey,
+                       @RequestBody BalanceUpdateRequest request);
+
+    default void debitAccount(UUID accountId, BalanceUpdateRequest request) {
+<span class="nc" id="L45">        debitAccount(accountId, UUID.randomUUID(), request);</span>
+<span class="nc" id="L46">    }</span>
+
+    default void creditAccount(UUID accountId, BalanceUpdateRequest request) {
+<span class="nc" id="L49">        creditAccount(accountId, UUID.randomUUID(), request);</span>
+<span class="nc" id="L50">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

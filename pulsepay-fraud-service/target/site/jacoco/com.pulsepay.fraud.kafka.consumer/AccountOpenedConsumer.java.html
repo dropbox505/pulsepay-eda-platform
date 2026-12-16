@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AccountOpenedConsumer.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Fraud Service</a> &gt; <a href="index.source.html" class="el_package">com.pulsepay.fraud.kafka.consumer</a> &gt; <span class="el_source">AccountOpenedConsumer.java</span></div><h1>AccountOpenedConsumer.java</h1><pre class="source lang-java linenums">package com.pulsepay.fraud.kafka.consumer;
+
+import com.pulsepay.fraud.entity.FraudRecord;
+import com.pulsepay.fraud.entity.ProcessedEvent;
+import com.pulsepay.fraud.repository.ProcessedEventRepository;
+import com.pulsepay.fraud.service.FraudApplicationService;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.kafka.annotation.KafkaListener;
+import org.springframework.kafka.support.Acknowledgment;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Duration;
+import java.util.Map;
+import java.time.LocalDateTime;
+
+/**
+ * Kafka consumer that listens for AccountOpened events and triggers fraud evaluation with idempotency protection via Redis.
+ *
+ * @author hamaridi
+ * @date 11-12-2026
+ */
+@Component
+@RequiredArgsConstructor
+<span class="fc" id="L29">@Slf4j</span>
+public class AccountOpenedConsumer {
+
+    private final FraudApplicationService fraudApplicationService;
+    private final RedisTemplate&lt;String, String&gt; redisTemplate;
+    private final ProcessedEventRepository processedEventRepository;
+
+    private static final String IDEMPOTENCY_KEY_PREFIX = &quot;fraud:processed:event:&quot;;
+<span class="fc" id="L37">    private static final Duration IDEMPOTENCY_TTL = Duration.ofHours(24);</span>
+
+    /** Consumes AccountOpened events from Kafka, applies idempotency checks, and delegates to fraud evaluation. */
+    @KafkaListener(
+            topics = &quot;pulsepay.account.opened&quot;,
+            groupId = &quot;fraud-service-group&quot;,
+            containerFactory = &quot;kafkaListenerContainerFactory&quot;
+    )
+    @Transactional
+    public void handleAccountOpened(ConsumerRecord&lt;String, Object&gt; record,
+                                     Acknowledgment acknowledgment) {
+<span class="fc" id="L48">        String eventId = record.key();</span>
+<span class="fc" id="L49">        log.info(&quot;Received AccountOpenedEvent with key: {}, partition: {}, offset: {}&quot;,</span>
+<span class="fc" id="L50">                eventId, record.partition(), record.offset());</span>
+
+        try {
+<span class="fc" id="L53">            if (processedEventRepository.findByConsumerAndEventId(</span>
+<span class="fc bfc" id="L54" title="All 2 branches covered.">                    &quot;fraud-account-opened-consumer&quot;, eventId).isPresent()) {</span>
+<span class="fc" id="L55">                log.warn(&quot;Event {} already processed by fraud service, skipping&quot;, eventId);</span>
+<span class="fc" id="L56">                acknowledgment.acknowledge();</span>
+<span class="fc" id="L57">                return;</span>
+            }
+
+<span class="fc" id="L60">            Object eventValue = record.value();</span>
+<span class="fc" id="L61">            processFraudEvaluation(eventId, eventValue);</span>
+
+<span class="fc" id="L63">            processedEventRepository.save(ProcessedEvent.builder()</span>
+<span class="fc" id="L64">                    .consumer(&quot;fraud-account-opened-consumer&quot;)</span>
+<span class="fc" id="L65">                    .eventId(eventId)</span>
+<span class="fc" id="L66">                    .processedAt(LocalDateTime.now())</span>
+<span class="fc" id="L67">                    .build());</span>
+<span class="fc" id="L68">            acknowledgment.acknowledge();</span>
+
+<span class="fc" id="L70">        } catch (Exception e) {</span>
+<span class="fc" id="L71">            log.error(&quot;Error processing AccountOpenedEvent in fraud service with key: {}&quot;, eventId, e);</span>
+<span class="fc" id="L72">            throw e;</span>
+<span class="fc" id="L73">        }</span>
+<span class="fc" id="L74">    }</span>
+
+    /** Extracts account fields from Avro or Map event payloads and invokes the fraud evaluation service. */
+    private void processFraudEvaluation(String eventId, Object event) {
+<span class="fc" id="L78">        log.info(&quot;Running fraud evaluation for event: {}&quot;, eventId);</span>
+
+        String accountId;
+        String customerId;
+        Double initialDeposit;
+        String email;
+
+<span class="pc bpc" id="L85" title="1 of 2 branches missed.">        if (event instanceof org.apache.avro.generic.GenericRecord genericRecord) {</span>
+<span class="nc" id="L86">            accountId = getString(genericRecord, &quot;accountId&quot;);</span>
+<span class="nc" id="L87">            customerId = getString(genericRecord, &quot;customerId&quot;);</span>
+<span class="nc" id="L88">            String depositStr = getString(genericRecord, &quot;initialDeposit&quot;);</span>
+<span class="nc bnc" id="L89" title="All 2 branches missed.">            initialDeposit = depositStr.isEmpty() ? 0.0 : Double.parseDouble(depositStr);</span>
+<span class="nc" id="L90">            email = getString(genericRecord, &quot;email&quot;);</span>
+<span class="pc bfc" id="L91" title="All 2 branches covered.">        } else if (event instanceof Map&lt;?, ?&gt; rawMap) {</span>
+            @SuppressWarnings(&quot;unchecked&quot;)
+<span class="fc" id="L93">            Map&lt;Object, Object&gt; map = (Map&lt;Object, Object&gt;) rawMap;</span>
+<span class="fc" id="L94">            accountId = String.valueOf(map.getOrDefault(&quot;accountId&quot;, eventId));</span>
+<span class="fc" id="L95">            customerId = String.valueOf(map.getOrDefault(&quot;customerId&quot;, &quot;UNKNOWN&quot;));</span>
+<span class="fc" id="L96">            Object depositObj = map.get(&quot;initialDeposit&quot;);</span>
+<span class="pc bpc" id="L97" title="1 of 2 branches missed.">            initialDeposit = depositObj != null ? Double.parseDouble(depositObj.toString()) : 0.0;</span>
+<span class="fc" id="L98">            email = String.valueOf(map.getOrDefault(&quot;email&quot;, &quot;&quot;));</span>
+<span class="fc" id="L99">        } else {</span>
+<span class="fc" id="L100">            accountId = eventId;</span>
+<span class="fc" id="L101">            customerId = &quot;UNKNOWN&quot;;</span>
+<span class="fc" id="L102">            initialDeposit = 0.0;</span>
+<span class="fc" id="L103">            email = &quot;&quot;;</span>
+        }
+
+<span class="fc" id="L106">        FraudRecord fraudRecord = fraudApplicationService.evaluateFraud(</span>
+                accountId, customerId, initialDeposit, email);
+<span class="fc" id="L108">        log.info(&quot;Fraud evaluation complete: fraudId={}, status={}, score={}&quot;,</span>
+<span class="fc" id="L109">                fraudRecord.getFraudId(), fraudRecord.getFraudStatus(), fraudRecord.getFraudScore());</span>
+<span class="fc" id="L110">    }</span>
+
+    /** Safely retrieves a string field from an Avro GenericRecord, returning empty string if absent or on error. */
+    private String getString(org.apache.avro.generic.GenericRecord record, String field) {
+        try {
+<span class="nc" id="L115">            Object value = record.get(field);</span>
+<span class="nc bnc" id="L116" title="All 2 branches missed.">            return value != null ? value.toString() : &quot;&quot;;</span>
+<span class="nc" id="L117">        } catch (Exception e) {</span>
+<span class="nc" id="L118">            return &quot;&quot;;</span>
+        }
+    }
+
+    /** Consumes messages from the Dead Letter Topic for unprocessable AccountOpened events and logs them. */
+    @KafkaListener(
+            topics = &quot;pulsepay.account.opened.DLT&quot;,
+            groupId = &quot;fraud-service-dlt-group&quot;
+    )
+    public void handleDlt(ConsumerRecord&lt;String, Object&gt; record) {
+<span class="fc" id="L128">        log.error(&quot;DLT message in fraud service for pulsepay.account.opened - key: {}, partition: {}, offset: {}&quot;,</span>
+<span class="fc" id="L129">                record.key(), record.partition(), record.offset());</span>
+<span class="fc" id="L130">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

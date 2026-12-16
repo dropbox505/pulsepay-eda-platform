@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>UserAuthController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">PulsePay User Service</a> &gt; <a href="index.source.html" class="el_package">com.pulsepay.user.controller</a> &gt; <span class="el_source">UserAuthController.java</span></div><h1>UserAuthController.java</h1><pre class="source lang-java linenums">package com.pulsepay.user.controller;
+
+import com.pulsepay.user.dto.request.*;
+import com.pulsepay.user.dto.response.ApiResponse;
+import com.pulsepay.user.dto.response.AuthResponse;
+import com.pulsepay.user.dto.response.OtpSentResponse;
+import com.pulsepay.user.dto.response.UserProfileResponse;
+import com.pulsepay.user.service.AuthService;
+import com.pulsepay.user.service.JwtService;
+import com.pulsepay.user.service.UserService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.web.bind.annotation.*;
+
+/**
+ * REST controller exposing user registration, authentication, OTP verification, and profile management APIs.
+ *
+ * @author hamaridi
+ * @date 11-12-2026
+ */
+@Tag(name = &quot;User Auth&quot;, description = &quot;User registration, OTP verification, login, profile management&quot;)
+@RestController
+@RequestMapping(&quot;/api/v1/user&quot;)
+@RequiredArgsConstructor
+public class UserAuthController {
+
+	private final UserService userService;
+	private final AuthService authService;
+	private final JwtService jwtService;
+
+	/** Registers a new user account and triggers phone OTP verification. */
+	@PostMapping(&quot;/register&quot;)
+	@Operation(summary = &quot;Register a new user&quot;)
+	public ResponseEntity&lt;ApiResponse&lt;String&gt;&gt; register(@Valid @RequestBody RegisterRequest req) {
+<span class="fc" id="L42">		userService.register(req);</span>
+<span class="fc" id="L43">		return ResponseEntity.status(HttpStatus.CREATED)</span>
+<span class="fc" id="L44">				.body(ApiResponse.success(&quot;Registration successful. Please verify your phone number with OTP.&quot;));</span>
+	}
+
+	/** Sends a one-time password to the specified phone number via SMS. */
+	@PostMapping(&quot;/send-otp&quot;)
+	@Operation(summary = &quot;Send OTP to phone number&quot;)
+	public ResponseEntity&lt;ApiResponse&lt;OtpSentResponse&gt;&gt; sendOtp(@Valid @RequestBody SendOtpRequest req) {
+<span class="fc" id="L51">		OtpSentResponse resp = authService.sendOtp(req);</span>
+<span class="fc" id="L52">		return ResponseEntity.ok(ApiResponse.success(resp));</span>
+	}
+
+	/** Verifies the submitted OTP code and issues JWT access and refresh tokens upon success. */
+	@PostMapping(&quot;/verify-otp&quot;)
+	@Operation(summary = &quot;Verify OTP and receive JWT tokens&quot;)
+	public ResponseEntity&lt;ApiResponse&lt;AuthResponse&gt;&gt; verifyOtp(@Valid @RequestBody VerifyOtpRequest req) {
+<span class="fc" id="L59">		AuthResponse resp = authService.verifyOtpAndLogin(req);</span>
+<span class="fc" id="L60">		return ResponseEntity.ok(ApiResponse.success(resp));</span>
+	}
+
+	/** Authenticates a user with email and password and returns JWT tokens. */
+	@PostMapping(&quot;/login&quot;)
+	@Operation(summary = &quot;Login with email and password&quot;)
+	public ResponseEntity&lt;ApiResponse&lt;AuthResponse&gt;&gt; login(@Valid @RequestBody LoginRequest req) {
+<span class="fc" id="L67">		AuthResponse resp = authService.login(req);</span>
+<span class="fc" id="L68">		return ResponseEntity.ok(ApiResponse.success(resp));</span>
+	}
+
+	/** Issues a new access token and rotates the refresh token using a valid refresh token. */
+	@PostMapping(&quot;/refresh-token&quot;)
+	@Operation(summary = &quot;Refresh access token using refresh token&quot;)
+	public ResponseEntity&lt;ApiResponse&lt;AuthResponse&gt;&gt; refreshToken(@Valid @RequestBody RefreshTokenRequest req) {
+<span class="fc" id="L75">		AuthResponse resp = authService.refreshToken(req);</span>
+<span class="fc" id="L76">		return ResponseEntity.ok(ApiResponse.success(resp));</span>
+	}
+
+	/** Initiates the password reset flow by sending a reset link to the user's registered email. */
+	@PostMapping(&quot;/forgot-password&quot;)
+	@Operation(summary = &quot;Request a password reset email&quot;)
+	public ResponseEntity&lt;ApiResponse&lt;String&gt;&gt; forgotPassword(@Valid @RequestBody ForgotPasswordRequest req) {
+<span class="fc" id="L83">		authService.forgotPassword(req);</span>
+<span class="fc" id="L84">		return ResponseEntity.ok(ApiResponse.success(&quot;If that email exists, a reset link has been sent.&quot;));</span>
+	}
+
+	/** Resets the user's password using a one-time reset token received via email. */
+	@PostMapping(&quot;/reset-password&quot;)
+	@Operation(summary = &quot;Reset password using token from email&quot;)
+	public ResponseEntity&lt;ApiResponse&lt;String&gt;&gt; resetPassword(@Valid @RequestBody ResetPasswordRequest req) {
+<span class="fc" id="L91">		authService.resetPassword(req);</span>
+<span class="fc" id="L92">		return ResponseEntity</span>
+<span class="fc" id="L93">				.ok(ApiResponse.success(&quot;Password reset successfully. Please login with your new password.&quot;));</span>
+	}
+
+	/** Retrieves the profile details of the currently authenticated user. */
+	@GetMapping(&quot;/profile&quot;)
+	@Operation(summary = &quot;Get authenticated user's profile&quot;, security = @SecurityRequirement(name = &quot;bearerAuth&quot;))
+	public ResponseEntity&lt;ApiResponse&lt;UserProfileResponse&gt;&gt; getProfile(@AuthenticationPrincipal UserDetails principal) {
+<span class="fc" id="L100">		UserProfileResponse profile = userService.getProfile(principal.getUsername());</span>
+<span class="fc" id="L101">		return ResponseEntity.ok(ApiResponse.success(profile));</span>
+	}
+
+	/** Changes the password of the currently authenticated user after verifying the current password. */
+	@PostMapping(&quot;/change-password&quot;)
+	@Operation(summary = &quot;Change password for authenticated user&quot;, security = @SecurityRequirement(name = &quot;bearerAuth&quot;))
+	public ResponseEntity&lt;ApiResponse&lt;String&gt;&gt; changePassword(
+			@AuthenticationPrincipal UserDetails principal,
+			@Valid @RequestBody ChangePasswordRequest req) {
+<span class="nc" id="L110">		userService.changePassword(principal.getUsername(), req);</span>
+<span class="nc" id="L111">		return ResponseEntity.ok(ApiResponse.success(&quot;Password changed successfully&quot;));</span>
+	}
+
+	/** Updates the first name and last name of the currently authenticated user. */
+	@PutMapping(&quot;/profile&quot;)
+	@Operation(summary = &quot;Update authenticated user's profile&quot;, security = @SecurityRequirement(name = &quot;bearerAuth&quot;))
+	public ResponseEntity&lt;ApiResponse&lt;UserProfileResponse&gt;&gt; updateProfile(
+			@AuthenticationPrincipal UserDetails principal, @Valid @RequestBody UpdateProfileRequest req) {
+<span class="fc" id="L119">		UserProfileResponse updated = userService.updateProfile(principal.getUsername(), req);</span>
+<span class="fc" id="L120">		return ResponseEntity.ok(ApiResponse.success(updated));</span>
+	}
+
+	/** Logs out the current session by blacklisting the access token and revoking the refresh token. */
+	@PostMapping(&quot;/logout&quot;)
+	@Operation(summary = &quot;Logout and invalidate tokens&quot;, security = @SecurityRequirement(name = &quot;bearerAuth&quot;))
+	public ResponseEntity&lt;ApiResponse&lt;String&gt;&gt; logout(@AuthenticationPrincipal UserDetails principal,
+			@RequestHeader(value = &quot;Authorization&quot;, required = false) String authHeader,
+			@Valid @RequestBody(required = false) LogoutRequest req) {
+<span class="fc" id="L129">		String jti = null;</span>
+<span class="pc bpc" id="L130" title="1 of 4 branches missed.">		if (authHeader != null &amp;&amp; authHeader.startsWith(&quot;Bearer &quot;)) {</span>
+<span class="fc" id="L131">			jti = jwtService.extractJti(authHeader.substring(7));</span>
+		}
+<span class="fc bfc" id="L133" title="All 2 branches covered.">		String email = principal != null ? principal.getUsername() : null;</span>
+<span class="fc" id="L134">		authService.logout(req, jti, email);</span>
+<span class="fc" id="L135">		return ResponseEntity.ok(ApiResponse.success(&quot;Logged out successfully&quot;));</span>
+	}
+
+	/** Logs out the user from all devices by revoking every refresh token and blacklisting the current access token. */
+	@PostMapping(&quot;/logout-all&quot;)
+	@Operation(summary = &quot;Logout from all devices and revoke all sessions&quot;,
+			security = @SecurityRequirement(name = &quot;bearerAuth&quot;))
+	public ResponseEntity&lt;ApiResponse&lt;String&gt;&gt; logoutAll(@AuthenticationPrincipal UserDetails principal,
+			@RequestHeader(value = &quot;Authorization&quot;, required = false) String authHeader) {
+<span class="fc" id="L144">		String jti = null;</span>
+<span class="pc bpc" id="L145" title="2 of 4 branches missed.">		if (authHeader != null &amp;&amp; authHeader.startsWith(&quot;Bearer &quot;)) {</span>
+<span class="fc" id="L146">			jti = jwtService.extractJti(authHeader.substring(7));</span>
+		}
+<span class="fc" id="L148">		authService.logoutAll(principal.getUsername(), jti);</span>
+<span class="fc" id="L149">		return ResponseEntity.ok(ApiResponse.success(&quot;Logged out from all devices successfully&quot;));</span>
+	}
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

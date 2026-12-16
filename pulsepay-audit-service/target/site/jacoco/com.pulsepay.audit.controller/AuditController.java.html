@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AuditController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Audit Service</a> &gt; <a href="index.source.html" class="el_package">com.pulsepay.audit.controller</a> &gt; <span class="el_source">AuditController.java</span></div><h1>AuditController.java</h1><pre class="source lang-java linenums">package com.pulsepay.audit.controller;
+
+import com.pulsepay.audit.dto.AuditLogPageResponse;
+import com.pulsepay.audit.dto.AuditLogResponse;
+import com.pulsepay.audit.dto.IntegrityVerificationResponse;
+import com.pulsepay.audit.mapper.AuditLogMapper;
+import com.pulsepay.audit.model.AuditLog;
+import com.pulsepay.audit.service.AuditApplicationService;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.time.LocalDateTime;
+import java.util.NoSuchElementException;
+
+/**
+ * REST controller exposing the audit trail API for querying and verifying immutable audit log records.
+ *
+ * @author hamaridi
+ * @date 11-12-2026
+ */
+<span class="fc" id="L32">@Slf4j</span>
+@RestController
+@RequestMapping(&quot;/api/v1/audit&quot;)
+@RequiredArgsConstructor
+@Tag(name = &quot;Audit&quot;, description = &quot;Immutable audit trail management&quot;)
+public class AuditController {
+
+    private final AuditApplicationService auditApplicationService;
+    private final AuditLogMapper auditLogMapper;
+
+    /** Returns a paginated audit trail for the given aggregate (e.g., account, customer). */
+    @Operation(summary = &quot;Get audit trail for a given aggregate (account, etc.)&quot;)
+    @GetMapping(&quot;/{aggregateId}&quot;)
+    public ResponseEntity&lt;AuditLogPageResponse&gt; getAuditTrail(
+            @PathVariable String aggregateId,
+            @RequestParam(defaultValue = &quot;0&quot;) int page,
+            @RequestParam(defaultValue = &quot;20&quot;) int size) {
+
+<span class="fc" id="L50">        Pageable pageable = PageRequest.of(page, size, Sort.by(&quot;createdAt&quot;).descending());</span>
+<span class="fc" id="L51">        Page&lt;AuditLog&gt; auditPage = auditApplicationService.getAuditLogs(aggregateId, pageable);</span>
+
+<span class="fc" id="L53">        AuditLogPageResponse response = AuditLogPageResponse.builder()</span>
+<span class="fc" id="L54">                .content(auditLogMapper.toResponseList(auditPage.getContent()))</span>
+<span class="fc" id="L55">                .pageNumber(auditPage.getNumber())</span>
+<span class="fc" id="L56">                .pageSize(auditPage.getSize())</span>
+<span class="fc" id="L57">                .totalElements(auditPage.getTotalElements())</span>
+<span class="fc" id="L58">                .totalPages(auditPage.getTotalPages())</span>
+<span class="fc" id="L59">                .first(auditPage.isFirst())</span>
+<span class="fc" id="L60">                .last(auditPage.isLast())</span>
+<span class="fc" id="L61">                .build();</span>
+
+<span class="fc" id="L63">        return ResponseEntity.ok(response);</span>
+    }
+
+    /** Returns a paginated list of audit logs whose creation timestamp falls within the given date/time range. */
+    @Operation(summary = &quot;Get audit logs within a date/time range&quot;)
+    @GetMapping(&quot;/range&quot;)
+    public ResponseEntity&lt;AuditLogPageResponse&gt; getAuditByDateRange(
+            @Parameter(description = &quot;ISO date-time, e.g. 2024-01-01T00:00:00&quot;)
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime from,
+            @Parameter(description = &quot;ISO date-time, e.g. 2024-12-31T23:59:59&quot;)
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime to,
+            @RequestParam(defaultValue = &quot;0&quot;) int page,
+            @RequestParam(defaultValue = &quot;20&quot;) int size) {
+
+<span class="fc" id="L77">        Pageable pageable = PageRequest.of(page, size, Sort.by(&quot;createdAt&quot;).descending());</span>
+<span class="fc" id="L78">        Page&lt;AuditLog&gt; auditPage = auditApplicationService.getAuditLogsByDateRange(from, to, pageable);</span>
+
+<span class="fc" id="L80">        AuditLogPageResponse response = AuditLogPageResponse.builder()</span>
+<span class="fc" id="L81">                .content(auditLogMapper.toResponseList(auditPage.getContent()))</span>
+<span class="fc" id="L82">                .pageNumber(auditPage.getNumber())</span>
+<span class="fc" id="L83">                .pageSize(auditPage.getSize())</span>
+<span class="fc" id="L84">                .totalElements(auditPage.getTotalElements())</span>
+<span class="fc" id="L85">                .totalPages(auditPage.getTotalPages())</span>
+<span class="fc" id="L86">                .first(auditPage.isFirst())</span>
+<span class="fc" id="L87">                .last(auditPage.isLast())</span>
+<span class="fc" id="L88">                .build();</span>
+
+<span class="fc" id="L90">        return ResponseEntity.ok(response);</span>
+    }
+
+    /** Verifies the SHA-256 checksum of the specified audit log and returns the integrity status. */
+    @Operation(summary = &quot;Verify the integrity (SHA-256 checksum) of a single audit log&quot;)
+    @GetMapping(&quot;/verify/{auditId}&quot;)
+    public ResponseEntity&lt;IntegrityVerificationResponse&gt; verifyIntegrity(@PathVariable String auditId) {
+        try {
+<span class="fc" id="L98">            boolean valid = auditApplicationService.verifyIntegrity(auditId);</span>
+<span class="fc" id="L99">            IntegrityVerificationResponse response = IntegrityVerificationResponse.builder()</span>
+<span class="fc" id="L100">                    .auditId(auditId)</span>
+<span class="fc" id="L101">                    .valid(valid)</span>
+<span class="fc bfc" id="L102" title="All 2 branches covered.">                    .message(valid ? &quot;Integrity check passed — record is unmodified&quot;</span>
+<span class="fc" id="L103">                            : &quot;Integrity check FAILED — record may have been tampered with&quot;)</span>
+<span class="fc" id="L104">                    .checkedAt(LocalDateTime.now())</span>
+<span class="fc" id="L105">                    .build();</span>
+<span class="fc" id="L106">            return ResponseEntity.ok(response);</span>
+<span class="fc" id="L107">        } catch (NoSuchElementException e) {</span>
+<span class="fc" id="L108">            return ResponseEntity.notFound().build();</span>
+        }
+    }
+
+    /** Retrieves a single audit log record by its application-level unique audit identifier. */
+    @Operation(summary = &quot;Get a single audit log by its auditId&quot;)
+    @GetMapping(&quot;/event/{auditId}&quot;)
+    public ResponseEntity&lt;AuditLogResponse&gt; getAuditLogById(@PathVariable String auditId) {
+<span class="fc" id="L116">        return auditApplicationService.getAuditLogById(auditId)</span>
+<span class="fc" id="L117">                .map(auditLogMapper::toResponse)</span>
+<span class="fc" id="L118">                .map(ResponseEntity::ok)</span>
+<span class="fc" id="L119">                .orElse(ResponseEntity.notFound().build());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

@@ -1,0 +1,211 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>OpenApiAggregatorService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">API Gateway</a> &gt; <a href="index.source.html" class="el_package">com.pulsepay.gateway.service</a> &gt; <span class="el_source">OpenApiAggregatorService.java</span></div><h1>OpenApiAggregatorService.java</h1><pre class="source lang-java linenums">package com.pulsepay.gateway.service;
+
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.stereotype.Service;
+import org.springframework.web.reactive.function.client.WebClient;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+
+import java.time.Duration;
+import java.util.*;
+
+/**
+ * Service that fetches OpenAPI specs from all downstream services via Eureka, merges them into a unified spec, and caches the result for 5 minutes.
+ *
+ * @author hamaridi
+ * @date 11-12-2026
+ */
+<span class="fc" id="L20">@Slf4j</span>
+@Service
+public class OpenApiAggregatorService {
+
+<span class="fc" id="L24">    private static final Duration CACHE_TTL = Duration.ofMinutes(5);</span>
+<span class="fc" id="L25">    private static final Duration FETCH_TIMEOUT = Duration.ofSeconds(5);</span>
+
+<span class="fc" id="L27">    private static final List&lt;ServiceEntry&gt; SERVICES = List.of(</span>
+            new ServiceEntry(&quot;pulsepay-account-service&quot;,      &quot;Account Service&quot;),
+            new ServiceEntry(&quot;pulsepay-kyc-service&quot;,          &quot;KYC Service&quot;),
+            new ServiceEntry(&quot;pulsepay-transaction-service&quot;,  &quot;Transaction Service&quot;),
+            new ServiceEntry(&quot;pulsepay-fraud-service&quot;,        &quot;Fraud Detection Service&quot;),
+            new ServiceEntry(&quot;pulsepay-notification-service&quot;, &quot;Notification Service&quot;),
+            new ServiceEntry(&quot;pulsepay-audit-service&quot;,        &quot;Audit Service&quot;),
+            new ServiceEntry(&quot;pulsepay-analytics-service&quot;,    &quot;Analytics Service&quot;),
+            new ServiceEntry(&quot;pulsepay-user-service&quot;,          &quot;User Service&quot;)
+    );
+
+    private final WebClient.Builder lbWebClientBuilder;
+
+    // Cached merged spec — refreshes automatically via Mono.cache(Duration)
+    private volatile Mono&lt;Map&lt;String, Object&gt;&gt; cachedSpec;
+
+    /** Constructs the aggregator service with a load-balanced WebClient builder for fetching downstream specs. */
+<span class="nc" id="L44">    public OpenApiAggregatorService(@Qualifier(&quot;lbWebClientBuilder&quot;) WebClient.Builder lbWebClientBuilder) {</span>
+<span class="nc" id="L45">        this.lbWebClientBuilder = lbWebClientBuilder;</span>
+<span class="nc" id="L46">    }</span>
+
+    /** Returns the cached aggregated OpenAPI spec, building and caching it on the first call. */
+    public Mono&lt;Map&lt;String, Object&gt;&gt; getAggregatedSpec() {
+<span class="nc bnc" id="L50" title="All 2 branches missed.">        if (cachedSpec == null) {</span>
+<span class="nc" id="L51">            synchronized (this) {</span>
+<span class="nc bnc" id="L52" title="All 2 branches missed.">                if (cachedSpec == null) {</span>
+<span class="nc" id="L53">                    cachedSpec = buildAggregatedSpec().cache(CACHE_TTL);</span>
+                }
+<span class="nc" id="L55">            }</span>
+        }
+<span class="nc" id="L57">        return cachedSpec;</span>
+    }
+
+    /** Force a cache refresh (called via actuator or on demand). */
+    public synchronized void invalidateCache() {
+<span class="nc" id="L62">        cachedSpec = null;</span>
+<span class="nc" id="L63">        log.info(&quot;OpenAPI aggregated spec cache invalidated&quot;);</span>
+<span class="nc" id="L64">    }</span>
+
+    // -------------------------------------------------------------------------
+    // Internal
+    // -------------------------------------------------------------------------
+
+    /** Fetches specs from all configured services in parallel and merges them into a single OpenAPI document. */
+    private Mono&lt;Map&lt;String, Object&gt;&gt; buildAggregatedSpec() {
+<span class="nc" id="L72">        return Flux.fromIterable(SERVICES)</span>
+<span class="nc" id="L73">                .flatMap(this::fetchSpec)</span>
+<span class="nc" id="L74">                .collectList()</span>
+<span class="nc" id="L75">                .map(this::mergeSpecs)</span>
+<span class="nc" id="L76">                .doOnSuccess(spec -&gt; log.info(&quot;OpenAPI spec aggregated from {} available services&quot;,</span>
+<span class="nc" id="L77">                        ((Map&lt;?, ?&gt;) spec.get(&quot;paths&quot;)).size()))</span>
+<span class="nc" id="L78">                .doOnError(ex -&gt; log.error(&quot;Failed to build aggregated OpenAPI spec: {}&quot;, ex.getMessage()));</span>
+    }
+
+    /** Fetches the OpenAPI spec from a single downstream service, returning empty on timeout or error. */
+    @SuppressWarnings(&quot;unchecked&quot;)
+    private Mono&lt;Map&lt;String, Object&gt;&gt; fetchSpec(ServiceEntry service) {
+<span class="nc" id="L84">        return lbWebClientBuilder.build()</span>
+<span class="nc" id="L85">                .get()</span>
+<span class="nc" id="L86">                .uri(&quot;lb://&quot; + service.serviceId() + &quot;/v3/api-docs&quot;)</span>
+<span class="nc" id="L87">                .retrieve()</span>
+<span class="nc" id="L88">                .bodyToMono(new ParameterizedTypeReference&lt;Map&lt;String, Object&gt;&gt;() {})</span>
+<span class="nc" id="L89">                .timeout(FETCH_TIMEOUT)</span>
+<span class="nc" id="L90">                .onErrorResume(ex -&gt; {</span>
+<span class="nc" id="L91">                    log.warn(&quot;Could not fetch API docs from {} ({}): {}&quot;, service.serviceId(),</span>
+<span class="nc" id="L92">                            service.displayName(), ex.getMessage());</span>
+<span class="nc" id="L93">                    return Mono.empty();</span>
+                });
+    }
+
+    /** Merges paths, components, and tags from all individual service specs into a single unified OpenAPI document. */
+    @SuppressWarnings(&quot;unchecked&quot;)
+    private Map&lt;String, Object&gt; mergeSpecs(List&lt;Map&lt;String, Object&gt;&gt; specs) {
+<span class="nc" id="L100">        Map&lt;String, Object&gt; allPaths            = new LinkedHashMap&lt;&gt;();</span>
+<span class="nc" id="L101">        Map&lt;String, Object&gt; allSchemas          = new LinkedHashMap&lt;&gt;();</span>
+<span class="nc" id="L102">        Map&lt;String, Object&gt; allResponses        = new LinkedHashMap&lt;&gt;();</span>
+<span class="nc" id="L103">        Map&lt;String, Object&gt; allParameters       = new LinkedHashMap&lt;&gt;();</span>
+<span class="nc" id="L104">        Map&lt;String, Object&gt; allSecuritySchemes  = new LinkedHashMap&lt;&gt;();</span>
+<span class="nc" id="L105">        List&lt;Map&lt;String, Object&gt;&gt; allTags       = new ArrayList&lt;&gt;();</span>
+
+<span class="nc bnc" id="L107" title="All 2 branches missed.">        for (Map&lt;String, Object&gt; spec : specs) {</span>
+            // Paths
+<span class="nc" id="L109">            Map&lt;String, Object&gt; paths = (Map&lt;String, Object&gt;) spec.get(&quot;paths&quot;);</span>
+<span class="nc bnc" id="L110" title="All 2 branches missed.">            if (paths != null) {</span>
+<span class="nc" id="L111">                allPaths.putAll(paths);</span>
+            }
+
+            // Components
+<span class="nc" id="L115">            Map&lt;String, Object&gt; components = (Map&lt;String, Object&gt;) spec.get(&quot;components&quot;);</span>
+<span class="nc bnc" id="L116" title="All 2 branches missed.">            if (components != null) {</span>
+<span class="nc" id="L117">                merge(allSchemas,         components, &quot;schemas&quot;);</span>
+<span class="nc" id="L118">                merge(allResponses,       components, &quot;responses&quot;);</span>
+<span class="nc" id="L119">                merge(allParameters,      components, &quot;parameters&quot;);</span>
+<span class="nc" id="L120">                merge(allSecuritySchemes, components, &quot;securitySchemes&quot;);</span>
+            }
+
+            // Tags — deduplicate by name
+<span class="nc" id="L124">            List&lt;Map&lt;String, Object&gt;&gt; tags = (List&lt;Map&lt;String, Object&gt;&gt;) spec.get(&quot;tags&quot;);</span>
+<span class="nc bnc" id="L125" title="All 2 branches missed.">            if (tags != null) {</span>
+<span class="nc bnc" id="L126" title="All 2 branches missed.">                for (Map&lt;String, Object&gt; tag : tags) {</span>
+<span class="nc" id="L127">                    String tagName = (String) tag.get(&quot;name&quot;);</span>
+<span class="nc bnc" id="L128" title="All 2 branches missed.">                    if (allTags.stream().noneMatch(t -&gt; tagName.equals(t.get(&quot;name&quot;)))) {</span>
+<span class="nc" id="L129">                        allTags.add(tag);</span>
+                    }
+<span class="nc" id="L131">                }</span>
+            }
+<span class="nc" id="L133">        }</span>
+
+        // Always expose the JWT Bearer scheme so the UI &quot;Authorize&quot; button works
+<span class="nc" id="L136">        allSecuritySchemes.put(&quot;bearerAuth&quot;, Map.of(</span>
+                &quot;type&quot;, &quot;http&quot;,
+                &quot;scheme&quot;, &quot;bearer&quot;,
+                &quot;bearerFormat&quot;, &quot;JWT&quot;,
+                &quot;description&quot;, &quot;Enter the JWT token obtained from POST /api/v1/auth/login&quot;
+        ));
+
+<span class="nc" id="L143">        Map&lt;String, Object&gt; mergedComponents = new LinkedHashMap&lt;&gt;();</span>
+<span class="nc" id="L144">        mergedComponents.put(&quot;schemas&quot;,         allSchemas);</span>
+<span class="nc" id="L145">        mergedComponents.put(&quot;securitySchemes&quot;, allSecuritySchemes);</span>
+<span class="nc bnc" id="L146" title="All 2 branches missed.">        if (!allResponses.isEmpty())  mergedComponents.put(&quot;responses&quot;,  allResponses);</span>
+<span class="nc bnc" id="L147" title="All 2 branches missed.">        if (!allParameters.isEmpty()) mergedComponents.put(&quot;parameters&quot;, allParameters);</span>
+
+<span class="nc" id="L149">        Map&lt;String, Object&gt; merged = new LinkedHashMap&lt;&gt;();</span>
+<span class="nc" id="L150">        merged.put(&quot;openapi&quot;,    &quot;3.0.3&quot;);</span>
+<span class="nc" id="L151">        merged.put(&quot;info&quot;,       buildInfo());</span>
+<span class="nc" id="L152">        merged.put(&quot;servers&quot;,    buildServers());</span>
+<span class="nc" id="L153">        merged.put(&quot;security&quot;,   List.of(Map.of(&quot;bearerAuth&quot;, List.of())));</span>
+<span class="nc" id="L154">        merged.put(&quot;tags&quot;,       allTags);</span>
+<span class="nc" id="L155">        merged.put(&quot;paths&quot;,      allPaths);</span>
+<span class="nc" id="L156">        merged.put(&quot;components&quot;, mergedComponents);</span>
+<span class="nc" id="L157">        return merged;</span>
+    }
+
+    /** Merges a named component section (e.g. schemas, responses) from a source spec into the target accumulator map. */
+    @SuppressWarnings(&quot;unchecked&quot;)
+    private void merge(Map&lt;String, Object&gt; target, Map&lt;String, Object&gt; components, String key) {
+<span class="nc" id="L163">        Map&lt;String, Object&gt; section = (Map&lt;String, Object&gt;) components.get(key);</span>
+<span class="nc bnc" id="L164" title="All 2 branches missed.">        if (section != null) {</span>
+<span class="nc" id="L165">            target.putAll(section);</span>
+        }
+<span class="nc" id="L167">    }</span>
+
+    /** Builds the OpenAPI info object with title, version, description, contact, and license details. */
+    private Map&lt;String, Object&gt; buildInfo() {
+<span class="nc" id="L171">        return Map.of(</span>
+                &quot;title&quot;,   &quot;PulsePay Banking Platform — Unified API&quot;,
+                &quot;version&quot;, &quot;1.0.0&quot;,
+                &quot;description&quot;, &quot;&quot;&quot;
+                        ## PulsePay Microservices API Gateway
+
+                        This documentation aggregates all PulsePay microservice APIs into a single portal.
+
+                        ### Services
+                        | Service | Responsibility |
+                        |---------|----------------|
+                        | Account Service | Account lifecycle, authentication, balance management |
+                        | KYC Service | Know-Your-Customer verification workflow |
+                        | Fraud Detection | Real-time fraud scoring and risk assessment |
+                        | Notification Service | Email / SMS / push notification dispatch |
+                        | Audit Service | Immutable audit trail with integrity verification |
+                        | Analytics Service | Transaction analytics and financial dashboards |
+
+                        ### Authentication
+                        1. Call `POST /api/v1/auth/login` with your credentials to receive a JWT.
+                        2. Click **Authorize** and enter `Bearer &lt;your-token&gt;`.
+                        3. All subsequent calls will include the token automatically.
+                        &quot;&quot;&quot;,
+<span class="nc" id="L194">                &quot;contact&quot;, Map.of(</span>
+                        &quot;name&quot;, &quot;PulsePay Platform Team&quot;,
+                        &quot;email&quot;, &quot;platform@pulsepay.com&quot;
+                ),
+<span class="nc" id="L198">                &quot;license&quot;, Map.of(&quot;name&quot;, &quot;Proprietary — PulsePay Internal Use Only&quot;)</span>
+        );
+    }
+
+    /** Builds the servers list pointing Swagger UI requests through the API Gateway root path. */
+    private List&lt;Map&lt;String, Object&gt;&gt; buildServers() {
+<span class="nc" id="L204">        return List.of(</span>
+<span class="nc" id="L205">                Map.of(&quot;url&quot;, &quot;/&quot;, &quot;description&quot;, &quot;API Gateway (all environments)&quot;)</span>
+        );
+    }
+
+<span class="fc" id="L209">    private record ServiceEntry(String serviceId, String displayName) {}</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

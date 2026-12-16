@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>FraudCheckResultConsumer.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Transaction Service</a> &gt; <a href="index.source.html" class="el_package">com.pulsepay.transaction.kafka.consumer</a> &gt; <span class="el_source">FraudCheckResultConsumer.java</span></div><h1>FraudCheckResultConsumer.java</h1><pre class="source lang-java linenums">package com.pulsepay.transaction.kafka.consumer;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.pulsepay.transaction.entity.Transaction;
+import com.pulsepay.transaction.enums.TransactionStatus;
+import com.pulsepay.transaction.event.TransactionFailedEvent;
+import com.pulsepay.transaction.kafka.producer.TransactionEventPublisher;
+import com.pulsepay.transaction.repository.TransactionRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.kafka.annotation.KafkaListener;
+import org.springframework.kafka.support.KafkaHeaders;
+import org.springframework.messaging.handler.annotation.Header;
+import org.springframework.messaging.handler.annotation.Payload;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * Kafka consumer that processes fraud detection results and marks flagged transactions as FAILED.
+ *
+ * @author hamaridi
+ * @date 11-12-2026
+ */
+@Component
+@RequiredArgsConstructor
+<span class="fc" id="L31">@Slf4j</span>
+public class FraudCheckResultConsumer {
+
+    private final TransactionRepository transactionRepository;
+    private final TransactionEventPublisher eventPublisher;
+    private final ObjectMapper objectMapper;
+
+    /** Consumes fraud check result events and updates the transaction status to FAILED if flagged as fraudulent. */
+    @KafkaListener(
+        topics = &quot;pulsepay.fraud.result&quot;,
+        groupId = &quot;pulsepay-transaction-service-group&quot;
+    )
+    @Transactional
+    public void onFraudCheckResult(
+            @Payload String payload,
+            @Header(KafkaHeaders.RECEIVED_KEY) String key) {
+        try {
+<span class="fc" id="L48">            log.info(&quot;Received fraud check result for transaction: {}&quot;, key);</span>
+<span class="fc" id="L49">            JsonNode result = objectMapper.readTree(payload);</span>
+<span class="fc" id="L50">            boolean fraudulent = result.path(&quot;fraudulent&quot;).asBoolean(false);</span>
+
+<span class="fc bfc" id="L52" title="All 2 branches covered.">            if (!fraudulent) {</span>
+<span class="fc" id="L53">                log.debug(&quot;Transaction {} passed fraud check&quot;, key);</span>
+<span class="fc" id="L54">                return;</span>
+            }
+
+<span class="fc" id="L57">            UUID transactionId = UUID.fromString(key);</span>
+<span class="fc" id="L58">            Optional&lt;Transaction&gt; optTx = transactionRepository.findById(transactionId);</span>
+<span class="fc bfc" id="L59" title="All 2 branches covered.">            if (optTx.isEmpty()) {</span>
+<span class="fc" id="L60">                log.warn(&quot;Transaction {} not found for fraud result processing&quot;, key);</span>
+<span class="fc" id="L61">                return;</span>
+            }
+
+<span class="fc" id="L64">            Transaction tx = optTx.get();</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">            if (tx.getStatus() == TransactionStatus.COMPLETED ||</span>
+<span class="pc bpc" id="L66" title="1 of 2 branches missed.">                tx.getStatus() == TransactionStatus.FAILED ||</span>
+<span class="pc bpc" id="L67" title="1 of 2 branches missed.">                tx.getStatus() == TransactionStatus.REVERSED) {</span>
+<span class="fc" id="L68">                log.warn(&quot;Transaction {} already in terminal state {}, skipping fraud result&quot;,</span>
+<span class="fc" id="L69">                        key, tx.getStatus());</span>
+<span class="fc" id="L70">                return;</span>
+            }
+
+<span class="fc" id="L73">            String reason = result.path(&quot;reason&quot;).asText(&quot;Flagged by fraud detection service&quot;);</span>
+<span class="fc" id="L74">            tx.setStatus(TransactionStatus.FAILED);</span>
+<span class="fc" id="L75">            tx.setFailureReason(reason);</span>
+<span class="fc" id="L76">            transactionRepository.save(tx);</span>
+
+<span class="fc" id="L78">            eventPublisher.publishTransactionFailed(new TransactionFailedEvent(</span>
+<span class="fc" id="L79">                    tx.getId(),</span>
+<span class="fc" id="L80">                    tx.getReferenceNumber(),</span>
+<span class="fc" id="L81">                    tx.getSourceAccountId(),</span>
+<span class="fc" id="L82">                    tx.getAmount(),</span>
+<span class="fc" id="L83">                    tx.getType(),</span>
+                    reason,
+<span class="fc" id="L85">                    tx.getCorrelationId(),</span>
+<span class="fc" id="L86">                    Instant.now()</span>
+            ));
+
+<span class="fc" id="L89">            log.warn(&quot;Transaction {} flagged as fraudulent and set to FAILED&quot;, key);</span>
+
+<span class="fc" id="L91">        } catch (Exception e) {</span>
+<span class="fc" id="L92">            log.error(&quot;Error processing fraud check result for transaction {}: {}&quot;, key, e.getMessage(), e);</span>
+<span class="fc" id="L93">        }</span>
+<span class="fc" id="L94">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>
