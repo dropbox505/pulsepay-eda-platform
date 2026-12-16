@@ -1,5 +1,0 @@
-GROUP,PACKAGE,CLASS,INSTRUCTION_MISSED,INSTRUCTION_COVERED,BRANCH_MISSED,BRANCH_COVERED,LINE_MISSED,LINE_COVERED,COMPLEXITY_MISSED,COMPLEXITY_COVERED,METHOD_MISSED,METHOD_COVERED
-Audit Service,com.pulsepay.audit.service,ChecksumService,7,76,0,10,2,16,0,9,0,4
-Audit Service,com.pulsepay.audit.controller,AuditController,0,146,0,2,0,40,0,6,0,5
-Audit Service,com.pulsepay.audit.kafka.consumer,AuditEventConsumer.new TypeReference() {...},3,0,0,0,1,0,1,0,1,0
-Audit Service,com.pulsepay.audit.kafka.consumer,AuditEventConsumer,136,389,37,37,24,84,32,20,4,11
