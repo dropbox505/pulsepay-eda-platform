@@ -97,14 +97,3 @@ resilience4j:
       kycVerification:
         max-attempts: 3
         wait-duration: 1s
-
-logging:
-  file:
-    path: ${LOG_PATH:logs}
-  level:
-    root: INFO
-    com.pulsepay.kyc: ${APP_LOG_LEVEL:DEBUG}
-    org.springframework: WARN
-    org.hibernate: WARN
-    org.apache.kafka: INFO
-    org.springframework.kafka: INFO

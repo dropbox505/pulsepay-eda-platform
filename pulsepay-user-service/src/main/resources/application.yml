@@ -87,14 +87,3 @@ kafka:
 app:
   password-reset:
     base-url: ${APP_BASE_URL:http://localhost:3000}
-
-logging:
-  file:
-    path: ${LOG_PATH:logs}
-  level:
-    root: INFO
-    com.pulsepay.user: ${APP_LOG_LEVEL:DEBUG}
-    org.springframework: WARN
-    org.hibernate: WARN
-    org.apache.kafka: INFO
-    org.springframework.kafka: INFO

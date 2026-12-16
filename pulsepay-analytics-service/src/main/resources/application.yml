@@ -72,17 +72,6 @@ springdoc:
   swagger-ui:
     path: /swagger-ui.html
 
-logging:
-  file:
-    path: ${LOG_PATH:logs}
-  level:
-    root: INFO
-    com.pulsepay.analytics: ${APP_LOG_LEVEL:DEBUG}
-    org.springframework: WARN
-    org.hibernate: WARN
-    org.apache.kafka: INFO
-    org.springframework.kafka: INFO
-
 kafka:
   sasl:
     username: ${KAFKA_API_KEY:}
