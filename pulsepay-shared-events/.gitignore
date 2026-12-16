@@ -70,14 +70,6 @@ jacoco.exec
 *.exec
 **/site/jacoco/
 
-# Keep only JaCoCo HTML reports visible under otherwise ignored build output.
-!target/
-target/*
-!target/site/
-target/site/*
-!target/site/jacoco/
-!target/site/jacoco/**
-
 # ── SonarQube ───────────────────────────────────────────────
 .sonar/
 .scannerwork/
