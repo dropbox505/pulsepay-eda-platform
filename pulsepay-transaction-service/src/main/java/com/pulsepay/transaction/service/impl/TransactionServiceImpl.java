@@ -136,7 +136,6 @@ public class TransactionServiceImpl implements TransactionService {
         try {
             tx.setStatus(TransactionStatus.PROCESSING);
             tx = transactionRepository.save(tx);
-
             if (tx.getType() == TransactionType.DEPOSIT || tx.getType() == TransactionType.INTEREST_CREDIT) {
                 accountServiceClient.creditAccount(tx.getSourceAccountId(),
                         balanceOperationKey(tx, "CREDIT", tx.getSourceAccountId()), balanceReq);

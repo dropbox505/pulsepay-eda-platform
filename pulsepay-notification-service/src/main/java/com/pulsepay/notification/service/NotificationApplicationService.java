@@ -68,7 +68,6 @@ public class NotificationApplicationService {
             helper.setText(body, true);
             mailSender.get().send(message);
             log.info("Email sent successfully to={}, subject={}", to, subject);
-
             String notificationId = (record != null) ? record.getNotificationId() : UUID.randomUUID().toString();
             String accountId = (record != null && record.getAccountId() != null) ? record.getAccountId() : "";
             String customerId = (record != null && record.getCustomerId() != null) ? record.getCustomerId() : "";
@@ -80,7 +79,6 @@ public class NotificationApplicationService {
 
         } catch (MailException e) {
             log.error("Failed to send email to={}, subject={}: {}", to, subject, e.getMessage(), e);
-
             String notificationId = (record != null) ? record.getNotificationId() : UUID.randomUUID().toString();
             String accountId = (record != null && record.getAccountId() != null) ? record.getAccountId() : "";
             String customerId = (record != null && record.getCustomerId() != null) ? record.getCustomerId() : "";
@@ -93,7 +91,6 @@ public class NotificationApplicationService {
             throw new RuntimeException("Failed to send email: " + e.getMessage(), e);
         } catch (MessagingException e) {
             log.error("Failed to build email message for to={}: {}", to, e.getMessage(), e);
-
             String notificationId = (record != null) ? record.getNotificationId() : UUID.randomUUID().toString();
             String accountId = (record != null && record.getAccountId() != null) ? record.getAccountId() : "";
             String customerId = (record != null && record.getCustomerId() != null) ? record.getCustomerId() : "";
