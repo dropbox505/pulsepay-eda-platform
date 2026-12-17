@@ -52,7 +52,7 @@ public class KafkaConfig {
     @Value("${spring.application.name:pulsepay-fraud-service}")
     private String applicationName;
 
-    @Value("${spring.kafka.consumer.group-id:pulsepay-fraud-service-group}")
+    @Value("${spring.kafka.consumer.group-id:pulsepay-fraud-svc-group}")
     private String consumerGroupId;
 
     // -------------------------------------------------------------------------

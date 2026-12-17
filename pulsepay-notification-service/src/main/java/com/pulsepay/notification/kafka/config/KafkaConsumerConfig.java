@@ -48,7 +48,7 @@ public class KafkaConsumerConfig {
     @Value("${spring.application.name:pulsepay-notification-service}")
     private String applicationName;
 
-    @Value("${spring.kafka.consumer.group-id:notification-service-group}")
+    @Value("${spring.kafka.consumer.group-id:notification-svc-group}")
     private String groupId;
 
     @Value("${spring.kafka.properties.security.protocol:}")

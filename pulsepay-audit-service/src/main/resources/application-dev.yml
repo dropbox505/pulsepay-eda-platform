@@ -8,7 +8,7 @@ spring:
       minimum-idle: 1
   jpa:
     hibernate:
-      ddl-auto: update
+      ddl-auto: ${DDL_AUTO:create}
     show-sql: true
     properties:
       hibernate:
@@ -22,7 +22,7 @@ spring:
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:pkc-56d1g.eastus.azure.confluent.cloud:9092}
     consumer:
-      group-id: pulsepay-audit-service-group
+      group-id: pulsepay-audit-svc-group
     properties:
       sasl.mechanism: PLAIN
       security.protocol: SASL_SSL

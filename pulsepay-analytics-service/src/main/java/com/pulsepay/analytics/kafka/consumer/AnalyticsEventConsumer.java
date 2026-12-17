@@ -50,7 +50,7 @@ public class AnalyticsEventConsumer {
 
     /** Consumes account-opened events to increment daily account counters, update deposit totals, and initialise the customer journey record. */
     @Transactional
-    @KafkaListener(topics = "pulsepay.account.opened", groupId = "analytics-service-group",
+    @KafkaListener(topics = "pulsepay.account.opened", groupId = "analytics-svc-group",
             containerFactory = "kafkaListenerContainerFactory")
     public void onAccountOpened(ConsumerRecord<String, Object> record) {
         try {
@@ -128,7 +128,7 @@ public class AnalyticsEventConsumer {
 
     /** Consumes KYC-completed events to update KYC approval/rejection counts, recalculate the average risk score, and advance the customer journey status. */
     @Transactional
-    @KafkaListener(topics = "pulsepay.account.kyc.completed", groupId = "analytics-service-group",
+    @KafkaListener(topics = "pulsepay.account.kyc.completed", groupId = "analytics-svc-group",
             containerFactory = "kafkaListenerContainerFactory")
     public void onKycCompleted(ConsumerRecord<String, Object> record) {
         try {
@@ -222,7 +222,7 @@ public class AnalyticsEventConsumer {
 
     /** Consumes fraud-checked events to update fraud detection counts, recalculate the average fraud score, and fail the journey when fraud is detected. */
     @Transactional
-    @KafkaListener(topics = "pulsepay.account.fraud.checked", groupId = "analytics-service-group",
+    @KafkaListener(topics = "pulsepay.account.fraud.checked", groupId = "analytics-svc-group",
             containerFactory = "kafkaListenerContainerFactory")
     public void onFraudChecked(ConsumerRecord<String, Object> record) {
         try {
@@ -300,7 +300,7 @@ public class AnalyticsEventConsumer {
 
     /** Consumes notification-requested events to record the notification-sent timestamp and complete the customer journey when all steps are done. */
     @Transactional
-    @KafkaListener(topics = "pulsepay.notification.requested", groupId = "analytics-service-group",
+    @KafkaListener(topics = "pulsepay.notification.requested", groupId = "analytics-svc-group",
             containerFactory = "kafkaListenerContainerFactory")
     public void onNotificationRequested(ConsumerRecord<String, Object> record) {
         try {
@@ -351,7 +351,7 @@ public class AnalyticsEventConsumer {
     @Transactional
     @KafkaListener(
             topics = {KafkaTopics.CUSTOMER_REGISTERED, KafkaTopics.CUSTOMER_LOGIN},
-            groupId = "analytics-service-customer-group",
+            groupId = "analytics-svc-customer-group",
             containerFactory = "kafkaListenerContainerFactory"
     )
     /** Consumes customer-registered and customer-login events to increment the respective daily counters in analytics. */
@@ -394,7 +394,7 @@ public class AnalyticsEventConsumer {
     @Transactional
     @KafkaListener(
             topics = {KafkaTopics.KYC_INITIATED, KafkaTopics.KYC_MANUAL_REVIEW_REQUESTED},
-            groupId = "analytics-service-kyc-group",
+            groupId = "analytics-svc-kyc-group",
             containerFactory = "kafkaListenerContainerFactory"
     )
     /** Consumes KYC-initiated and manual-review-requested events to update the corresponding KYC detail counters and customer journey timestamps. */
@@ -447,7 +447,7 @@ public class AnalyticsEventConsumer {
     @Transactional
     @KafkaListener(
             topics = {KafkaTopics.FRAUD_ALERT_RAISED, KafkaTopics.FRAUD_CASE_CREATED},
-            groupId = "analytics-service-fraud-detail-group",
+            groupId = "analytics-svc-fraud-detail-group",
             containerFactory = "kafkaListenerContainerFactory"
     )
     /** Consumes fraud-alert-raised and fraud-case-created events to increment the respective fraud detail counters in analytics. */
@@ -490,7 +490,7 @@ public class AnalyticsEventConsumer {
     @Transactional
     @KafkaListener(
             topics = {KafkaTopics.NOTIFICATION_DELIVERED, KafkaTopics.NOTIFICATION_FAILED},
-            groupId = "analytics-service-notification-group",
+            groupId = "analytics-svc-notification-group",
             containerFactory = "kafkaListenerContainerFactory"
     )
     /** Consumes notification-delivered and notification-failed events to update sent/delivered/failed counters and recalculate the delivery rate. */
@@ -549,7 +549,7 @@ public class AnalyticsEventConsumer {
                 KafkaTopics.AUTH_LOGIN_FAILED,
                 KafkaTopics.AUTH_SUSPICIOUS_ACTIVITY
             },
-            groupId = "analytics-service-auth-group",
+            groupId = "analytics-svc-auth-group",
             containerFactory = "kafkaListenerContainerFactory"
     )
     /** Consumes auth login-success, login-failed, and suspicious-activity events to update login counters and recalculate the login success rate. */
@@ -607,7 +607,7 @@ public class AnalyticsEventConsumer {
                 KafkaTopics.SAGA_ACCOUNT_OPENING_COMPLETED,
                 KafkaTopics.SAGA_ACCOUNT_OPENING_FAILED
             },
-            groupId = "analytics-service-saga-group",
+            groupId = "analytics-svc-saga-group",
             containerFactory = "kafkaListenerContainerFactory"
     )
     /** Consumes saga account-opening completed and failed events to finalise the customer journey and update the average account opening time. */

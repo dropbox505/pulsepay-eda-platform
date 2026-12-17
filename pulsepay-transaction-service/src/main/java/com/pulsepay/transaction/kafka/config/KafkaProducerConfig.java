@@ -43,7 +43,7 @@ public class KafkaProducerConfig {
     @Value("${spring.application.name:pulsepay-transaction-service}")
     private String applicationName;
 
-    @Value("${spring.kafka.consumer.group-id:pulsepay-transaction-service-group}")
+    @Value("${spring.kafka.consumer.group-id:pulsepay-transaction-svc-group}")
     private String consumerGroupId;
 
     // -------------------------------------------------------------------------

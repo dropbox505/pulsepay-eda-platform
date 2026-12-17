@@ -35,7 +35,7 @@ public class AccountOpenedConsumer {
     /** Consumes an AccountOpened event, checks idempotency via Redis, and initiates KYC verification. */
     @KafkaListener(
             topics = "pulsepay.account.opened",
-            groupId = "kyc-service-group",
+            groupId = "kyc-svc-group",
             containerFactory = "kafkaListenerContainerFactory"
     )
     @Transactional
@@ -116,7 +116,7 @@ public class AccountOpenedConsumer {
     /** Consumes messages from the Dead Letter Topic for the account-opened topic and logs them as errors. */
     @KafkaListener(
             topics = "pulsepay.account.opened.DLT",
-            groupId = "kyc-service-dlt-group"
+            groupId = "kyc-svc-dlt-group"
     )
     public void handleDlt(ConsumerRecord<String, Object> record) {
         log.error("DLT message received for topic pulsepay.account.opened - key: {}, partition: {}, offset: {}",

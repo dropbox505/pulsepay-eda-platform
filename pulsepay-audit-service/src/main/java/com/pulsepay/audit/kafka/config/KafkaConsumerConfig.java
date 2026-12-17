@@ -54,7 +54,7 @@ public class KafkaConsumerConfig {
     @Value("${spring.application.name:pulsepay-audit-service}")
     private String applicationName;
 
-    @Value("${spring.kafka.consumer.group-id:audit-service-group}")
+    @Value("${spring.kafka.consumer.group-id:audit-svc-group}")
     private String groupId;
 
     @Value("${spring.kafka.properties.security.protocol:}")

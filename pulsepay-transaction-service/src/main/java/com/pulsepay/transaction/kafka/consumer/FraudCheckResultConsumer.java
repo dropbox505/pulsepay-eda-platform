@@ -38,7 +38,7 @@ public class FraudCheckResultConsumer {
     /** Consumes fraud check result events and updates the transaction status to FAILED if flagged as fraudulent. */
     @KafkaListener(
         topics = "pulsepay.fraud.result",
-        groupId = "pulsepay-transaction-service-group"
+        groupId = "pulsepay-transaction-svc-group"
     )
     @Transactional
     public void onFraudCheckResult(

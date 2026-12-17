@@ -39,7 +39,7 @@ public class AccountOpenedConsumer {
     /** Consumes AccountOpened events from Kafka, applies idempotency checks, and delegates to fraud evaluation. */
     @KafkaListener(
             topics = "pulsepay.account.opened",
-            groupId = "fraud-service-group",
+            groupId = "fraud-svc-group",
             containerFactory = "kafkaListenerContainerFactory"
     )
     @Transactional
@@ -122,7 +122,7 @@ public class AccountOpenedConsumer {
     /** Consumes messages from the Dead Letter Topic for unprocessable AccountOpened events and logs them. */
     @KafkaListener(
             topics = "pulsepay.account.opened.DLT",
-            groupId = "fraud-service-dlt-group"
+            groupId = "fraud-svc-dlt-group"
     )
     public void handleDlt(ConsumerRecord<String, Object> record) {
         log.error("DLT message in fraud service for pulsepay.account.opened - key: {}, partition: {}, offset: {}",

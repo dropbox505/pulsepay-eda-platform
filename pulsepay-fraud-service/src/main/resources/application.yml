@@ -34,7 +34,7 @@ spring:
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     consumer:
-      group-id: pulsepay-fraud-service-group
+      group-id: pulsepay-fraud-svc-group
     properties:
       sasl.mechanism: PLAIN
       security.protocol: SASL_SSL

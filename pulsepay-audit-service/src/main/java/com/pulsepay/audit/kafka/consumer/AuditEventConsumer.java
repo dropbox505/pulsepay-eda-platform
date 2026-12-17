@@ -51,7 +51,7 @@ public class AuditEventConsumer {
                 KafkaTopics.ACCOUNT_SUSPENDED,
                 KafkaTopics.ACCOUNT_BALANCE_UPDATED
             },
-            groupId = "audit-service-account-group",
+            groupId = "audit-svc-account-group",
             containerFactory = "auditKafkaListenerContainerFactory"
     )
     public void consumeAccountEvents(ConsumerRecord<String, Object> record, Acknowledgment ack) {
@@ -70,7 +70,7 @@ public class AuditEventConsumer {
                 KafkaTopics.CUSTOMER_LOGIN,
                 KafkaTopics.CUSTOMER_OTP_SENT
             },
-            groupId = "audit-service-customer-group",
+            groupId = "audit-svc-customer-group",
             containerFactory = "auditKafkaListenerContainerFactory"
     )
     public void consumeCustomerEvents(ConsumerRecord<String, Object> record, Acknowledgment ack) {
@@ -89,7 +89,7 @@ public class AuditEventConsumer {
                 KafkaTopics.KYC_DOCUMENT_UPLOADED,
                 KafkaTopics.KYC_MANUAL_REVIEW_REQUESTED
             },
-            groupId = "audit-service-kyc-group",
+            groupId = "audit-svc-kyc-group",
             containerFactory = "auditKafkaListenerContainerFactory"
     )
     public void consumeKycEvents(ConsumerRecord<String, Object> record, Acknowledgment ack) {
@@ -107,7 +107,7 @@ public class AuditEventConsumer {
                 KafkaTopics.FRAUD_ALERT_RAISED,
                 KafkaTopics.FRAUD_CASE_CREATED
             },
-            groupId = "audit-service-fraud-group",
+            groupId = "audit-svc-fraud-group",
             containerFactory = "auditKafkaListenerContainerFactory"
     )
     public void consumeFraudEvents(ConsumerRecord<String, Object> record, Acknowledgment ack) {
@@ -126,7 +126,7 @@ public class AuditEventConsumer {
                 KafkaTopics.TRANSACTION_FAILED,
                 KafkaTopics.TRANSACTION_REVERSED
             },
-            groupId = "audit-service-transaction-group",
+            groupId = "audit-svc-transaction-group",
             containerFactory = "auditKafkaListenerContainerFactory"
     )
     public void consumeTransactionEvents(ConsumerRecord<String, Object> record, Acknowledgment ack) {
@@ -144,7 +144,7 @@ public class AuditEventConsumer {
                 KafkaTopics.NOTIFICATION_DELIVERED,
                 KafkaTopics.NOTIFICATION_FAILED
             },
-            groupId = "audit-service-notification-group",
+            groupId = "audit-svc-notification-group",
             containerFactory = "auditKafkaListenerContainerFactory"
     )
     public void consumeNotificationEvents(ConsumerRecord<String, Object> record, Acknowledgment ack) {
@@ -162,7 +162,7 @@ public class AuditEventConsumer {
                 KafkaTopics.AUTH_LOGIN_FAILED,
                 KafkaTopics.AUTH_SUSPICIOUS_ACTIVITY
             },
-            groupId = "audit-service-auth-group",
+            groupId = "audit-svc-auth-group",
             containerFactory = "auditKafkaListenerContainerFactory"
     )
     public void consumeAuthEvents(ConsumerRecord<String, Object> record, Acknowledgment ack) {
@@ -179,7 +179,7 @@ public class AuditEventConsumer {
                 KafkaTopics.SAGA_ACCOUNT_OPENING_COMPLETED,
                 KafkaTopics.SAGA_ACCOUNT_OPENING_FAILED
             },
-            groupId = "audit-service-saga-group",
+            groupId = "audit-svc-saga-group",
             containerFactory = "auditKafkaListenerContainerFactory"
     )
     public void consumeSagaEvents(ConsumerRecord<String, Object> record, Acknowledgment ack) {

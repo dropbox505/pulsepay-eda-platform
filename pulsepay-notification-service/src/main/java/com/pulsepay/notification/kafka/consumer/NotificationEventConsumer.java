@@ -45,7 +45,7 @@ public class NotificationEventConsumer {
     @Transactional
     @KafkaListener(
             topics = "pulsepay.account.opened",
-            groupId = "notification-service-group",
+            groupId = "notification-svc-group",
             containerFactory = "kafkaListenerContainerFactory"
     )
     public void consumeAccountOpened(ConsumerRecord<String, Object> record) {
@@ -137,7 +137,7 @@ public class NotificationEventConsumer {
     @Transactional
     @KafkaListener(
             topics = "pulsepay.account.kyc.completed",
-            groupId = "notification-service-group",
+            groupId = "notification-svc-group",
             containerFactory = "kafkaListenerContainerFactory"
     )
     public void consumeKycCompleted(ConsumerRecord<String, Object> record) {
@@ -237,7 +237,7 @@ public class NotificationEventConsumer {
     @Transactional
     @KafkaListener(
             topics = "pulsepay.account.fraud.checked",
-            groupId = "notification-service-group",
+            groupId = "notification-svc-group",
             containerFactory = "kafkaListenerContainerFactory"
     )
     public void consumeFraudChecked(ConsumerRecord<String, Object> record) {
@@ -327,7 +327,7 @@ public class NotificationEventConsumer {
     @Transactional
     @KafkaListener(
             topics = "pulsepay.notification.requested",
-            groupId = "notification-service-group",
+            groupId = "notification-svc-group",
             containerFactory = "kafkaListenerContainerFactory"
     )
     public void consumeNotificationRequested(ConsumerRecord<String, Object> record) {
