@@ -21,6 +21,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -77,7 +78,7 @@ class UserServiceTest {
         when(userRepository.existsByPhoneNumber("+919876543210")).thenReturn(false);
         when(passwordEncoder.encode("P@ssw0rd1")).thenReturn("$2a$12$hashed-password");
         when(userRepository.save(any(User.class))).thenReturn(persistedUser);
-        doNothing().when(kafkaNotificationService).publishUserRegistered(any());
+        doReturn(CompletableFuture.completedFuture(null)).when(kafkaNotificationService).publishUserRegistered(any());
 
         User result = userService.register(req);
 
@@ -121,7 +122,7 @@ class UserServiceTest {
         when(userRepository.existsByPhoneNumber("+919876543210")).thenReturn(false);
         when(passwordEncoder.encode(anyString())).thenReturn("hashed");
         when(userRepository.save(any(User.class))).thenReturn(persistedUser);
-        doNothing().when(kafkaNotificationService).publishUserRegistered(any());
+        doReturn(CompletableFuture.completedFuture(null)).when(kafkaNotificationService).publishUserRegistered(any());
 
         userService.register(req);
 

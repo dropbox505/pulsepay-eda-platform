@@ -12,7 +12,7 @@
     </parent>
 
     <artifactId>pulsepay-notification-service</artifactId>
-    <name>Notification Service</name>
+    <name>PulsePay Notification Service</name>
     <description>Digital Banking EDA - Notification Service</description>
 
     <dependencies>

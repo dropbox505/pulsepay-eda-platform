@@ -6,6 +6,7 @@ import com.pulsepay.kyc.events.KycDocumentUploadedEvent;
 import com.pulsepay.kyc.events.KycInitiatedEvent;
 import com.pulsepay.kyc.events.KycManualReviewRequestedEvent;
 
+import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.core.KafkaTemplate;
@@ -26,7 +27,8 @@ public class KycEventPublisher {
 
     private static final String KYC_COMPLETED_TOPIC = "pulsepay.account.kyc.completed";
 
-    public void publishKycCompleted(KycRecord kycRecord) {
+    @CircuitBreaker(name = "downstream")
+    public CompletableFuture<SendResult<String, Object>> publishKycCompleted(KycRecord kycRecord) {
         Map<String, Object> event = new HashMap<>();
         event.put("eventId", java.util.UUID.randomUUID().toString());
         event.put("eventType", "AccountKycCompleted");
@@ -41,7 +43,7 @@ public class KycEventPublisher {
         CompletableFuture<SendResult<String, Object>> future =
                 kafkaTemplate.send(KYC_COMPLETED_TOPIC, kycRecord.getAccountId(), event);
 
-        future.whenComplete((result, ex) -> {
+        return future.whenComplete((result, ex) -> {
             if (ex != null) {
                 log.error("Failed to publish KycCompletedEvent for accountId: {}, kycId: {}",
                         kycRecord.getAccountId(), kycRecord.getKycId(), ex);
@@ -55,8 +57,9 @@ public class KycEventPublisher {
         });
     }
 
-    public void publishKycInitiatedEvent(KycInitiatedEvent event) {
-        kafkaTemplate.send(KafkaTopics.KYC_INITIATED, event.kycId(), event)
+    @CircuitBreaker(name = "downstream")
+    public CompletableFuture<SendResult<String, Object>> publishKycInitiatedEvent(KycInitiatedEvent event) {
+        return kafkaTemplate.send(KafkaTopics.KYC_INITIATED, event.kycId(), event)
                 .whenComplete((result, ex) -> {
                     if (ex != null) {
                         log.error("Failed to publish KycInitiatedEvent for kycId: {}", event.kycId(), ex);
@@ -67,8 +70,9 @@ public class KycEventPublisher {
                 });
     }
 
-    public void publishKycDocumentUploadedEvent(KycDocumentUploadedEvent event) {
-        kafkaTemplate.send(KafkaTopics.KYC_DOCUMENT_UPLOADED, event.kycId(), event)
+    @CircuitBreaker(name = "downstream")
+    public CompletableFuture<SendResult<String, Object>> publishKycDocumentUploadedEvent(KycDocumentUploadedEvent event) {
+        return kafkaTemplate.send(KafkaTopics.KYC_DOCUMENT_UPLOADED, event.kycId(), event)
                 .whenComplete((result, ex) -> {
                     if (ex != null) {
                         log.error("Failed to publish KycDocumentUploadedEvent for kycId: {}", event.kycId(), ex);
@@ -79,8 +83,9 @@ public class KycEventPublisher {
                 });
     }
 
-    public void publishKycManualReviewRequestedEvent(KycManualReviewRequestedEvent event) {
-        kafkaTemplate.send(KafkaTopics.KYC_MANUAL_REVIEW_REQUESTED, event.kycId(), event)
+    @CircuitBreaker(name = "downstream")
+    public CompletableFuture<SendResult<String, Object>> publishKycManualReviewRequestedEvent(KycManualReviewRequestedEvent event) {
+        return kafkaTemplate.send(KafkaTopics.KYC_MANUAL_REVIEW_REQUESTED, event.kycId(), event)
                 .whenComplete((result, ex) -> {
                     if (ex != null) {
                         log.error("Failed to publish KycManualReviewRequestedEvent for kycId: {}", event.kycId(), ex);

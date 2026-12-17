@@ -12,7 +12,7 @@
     </parent>
 
     <artifactId>pulsepay-api-gateway</artifactId>
-    <name>API Gateway</name>
+    <name>PulsePay API Gateway</name>
     <description>Spring Cloud Gateway – JWT auth, rate limiting, circuit breaking, Swagger aggregation</description>
 
     <dependencies>

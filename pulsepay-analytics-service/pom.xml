@@ -12,7 +12,7 @@
     </parent>
 
     <artifactId>pulsepay-analytics-service</artifactId>
-    <name>Analytics Service</name>
+    <name>PulsePay Analytics Service</name>
     <description>Analytics and Customer Journey Tracking Service for Banking EDA Platform</description>
 
     <dependencies>

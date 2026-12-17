@@ -12,7 +12,7 @@
     </parent>
 
     <artifactId>pulsepay-kyc-service</artifactId>
-    <name>KYC Service</name>
+    <name>PulsePay KYC Service</name>
     <description>KYC Service for Digital Banking EDA Platform</description>
 
     <dependencies>

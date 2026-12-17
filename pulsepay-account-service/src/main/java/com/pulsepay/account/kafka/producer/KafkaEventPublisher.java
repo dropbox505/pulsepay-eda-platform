@@ -12,6 +12,7 @@ import com.pulsepay.account.kafka.config.KafkaTopics;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.support.SendResult;
 import org.springframework.stereotype.Component;
@@ -47,6 +48,7 @@ public class KafkaEventPublisher implements EventPublisher {
     }
 
     @Override
+    @CircuitBreaker(name = "kafka-publisher")
     public void publishAccountOpenedEvent(AccountOpenedEvent event) {
         log.info("Publishing AccountOpenedEvent for accountId: {}", event.getAccountId());
         try {
@@ -68,6 +70,7 @@ public class KafkaEventPublisher implements EventPublisher {
     }
 
     @Override
+    @CircuitBreaker(name = "kafka-publisher")
     public void publishToOutbox(String aggregateId, String eventType, Object payload) {
         // This method is typically not called directly - outbox events are handled by OutboxPublisherService
         // But if needed directly, publish the payload as generic event
@@ -76,6 +79,7 @@ public class KafkaEventPublisher implements EventPublisher {
     }
 
     @Override
+    @CircuitBreaker(name = "kafka-publisher")
     public void publish(String topic, String key, Object payload) {
         log.debug("Publishing event to topic: {} with key: {}", topic, key);
         try {
@@ -90,7 +94,8 @@ public class KafkaEventPublisher implements EventPublisher {
         }
     }
 
-    public void publishCustomerLoginEvent(CustomerLoginEvent event) {
+    @CircuitBreaker(name = "kafka-publisher")
+    public CompletableFuture<SendResult<String, Object>> publishCustomerLoginEvent(CustomerLoginEvent event) {
         log.info("Publishing CustomerLoginEvent for customerId: {}", event.customerId());
 
         CompletableFuture<SendResult<String, Object>> future = kafkaTemplate.send(
@@ -99,7 +104,7 @@ public class KafkaEventPublisher implements EventPublisher {
             event
         );
 
-        future.whenComplete((result, throwable) -> {
+        return future.whenComplete((result, throwable) -> {
             if (throwable != null) {
                 log.error("Failed to publish CustomerLoginEvent for customerId: {}. Error: {}",
                     event.customerId(), throwable.getMessage(), throwable);
@@ -115,7 +120,8 @@ public class KafkaEventPublisher implements EventPublisher {
         });
     }
 
-    public void publishAccountStatusChangedEvent(AccountStatusChangedEvent event) {
+    @CircuitBreaker(name = "kafka-publisher")
+    public CompletableFuture<SendResult<String, Object>> publishAccountStatusChangedEvent(AccountStatusChangedEvent event) {
         log.info("Publishing AccountStatusChangedEvent for accountId: {}", event.accountId());
 
         CompletableFuture<SendResult<String, Object>> future = kafkaTemplate.send(
@@ -124,7 +130,7 @@ public class KafkaEventPublisher implements EventPublisher {
             event
         );
 
-        future.whenComplete((result, throwable) -> {
+        return future.whenComplete((result, throwable) -> {
             if (throwable != null) {
                 log.error("Failed to publish AccountStatusChangedEvent for accountId: {}. Error: {}",
                     event.accountId(), throwable.getMessage(), throwable);
@@ -140,7 +146,8 @@ public class KafkaEventPublisher implements EventPublisher {
         });
     }
 
-    public void publishAccountClosedEvent(AccountClosedEvent event) {
+    @CircuitBreaker(name = "kafka-publisher")
+    public CompletableFuture<SendResult<String, Object>> publishAccountClosedEvent(AccountClosedEvent event) {
         log.info("Publishing AccountClosedEvent for accountId: {}", event.accountId());
 
         CompletableFuture<SendResult<String, Object>> future = kafkaTemplate.send(
@@ -149,7 +156,7 @@ public class KafkaEventPublisher implements EventPublisher {
             event
         );
 
-        future.whenComplete((result, throwable) -> {
+        return future.whenComplete((result, throwable) -> {
             if (throwable != null) {
                 log.error("Failed to publish AccountClosedEvent for accountId: {}. Error: {}",
                     event.accountId(), throwable.getMessage(), throwable);
@@ -165,7 +172,8 @@ public class KafkaEventPublisher implements EventPublisher {
         });
     }
 
-    public void publishAccountSuspendedEvent(AccountSuspendedEvent event) {
+    @CircuitBreaker(name = "kafka-publisher")
+    public CompletableFuture<SendResult<String, Object>> publishAccountSuspendedEvent(AccountSuspendedEvent event) {
         log.info("Publishing AccountSuspendedEvent for accountId: {}", event.accountId());
 
         CompletableFuture<SendResult<String, Object>> future = kafkaTemplate.send(
@@ -174,7 +182,7 @@ public class KafkaEventPublisher implements EventPublisher {
             event
         );
 
-        future.whenComplete((result, throwable) -> {
+        return future.whenComplete((result, throwable) -> {
             if (throwable != null) {
                 log.error("Failed to publish AccountSuspendedEvent for accountId: {}. Error: {}",
                     event.accountId(), throwable.getMessage(), throwable);
@@ -190,7 +198,8 @@ public class KafkaEventPublisher implements EventPublisher {
         });
     }
 
-    public void publishSagaCompletedEvent(SagaAccountOpeningCompletedEvent event) {
+    @CircuitBreaker(name = "kafka-publisher")
+    public CompletableFuture<SendResult<String, Object>> publishSagaCompletedEvent(SagaAccountOpeningCompletedEvent event) {
         log.info("Publishing SagaAccountOpeningCompletedEvent for sagaId: {}", event.sagaId());
 
         CompletableFuture<SendResult<String, Object>> future = kafkaTemplate.send(
@@ -199,7 +208,7 @@ public class KafkaEventPublisher implements EventPublisher {
             event
         );
 
-        future.whenComplete((result, throwable) -> {
+        return future.whenComplete((result, throwable) -> {
             if (throwable != null) {
                 log.error("Failed to publish SagaAccountOpeningCompletedEvent for sagaId: {}. Error: {}",
                     event.sagaId(), throwable.getMessage(), throwable);
@@ -215,7 +224,8 @@ public class KafkaEventPublisher implements EventPublisher {
         });
     }
 
-    public void publishSagaFailedEvent(SagaAccountOpeningFailedEvent event) {
+    @CircuitBreaker(name = "kafka-publisher")
+    public CompletableFuture<SendResult<String, Object>> publishSagaFailedEvent(SagaAccountOpeningFailedEvent event) {
         log.info("Publishing SagaAccountOpeningFailedEvent for sagaId: {}", event.sagaId());
 
         CompletableFuture<SendResult<String, Object>> future = kafkaTemplate.send(
@@ -224,7 +234,7 @@ public class KafkaEventPublisher implements EventPublisher {
             event
         );
 
-        future.whenComplete((result, throwable) -> {
+        return future.whenComplete((result, throwable) -> {
             if (throwable != null) {
                 log.error("Failed to publish SagaAccountOpeningFailedEvent for sagaId: {}. Error: {}",
                     event.sagaId(), throwable.getMessage(), throwable);

@@ -6,6 +6,7 @@ import com.pulsepay.user.exception.TwilioServiceException;
 import com.twilio.exception.ApiException;
 import com.twilio.rest.verify.v2.service.Verification;
 import com.twilio.rest.verify.v2.service.VerificationCheck;
+import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -28,6 +29,7 @@ public class TwilioVerifyService {
 	private final TwilioConfig twilioConfig;
 
 	/** Sends an OTP to the given phone number via Twilio Verify and returns the verification SID. */
+	@CircuitBreaker(name = "twilio-verify")
 	public String sendOtp(String phoneNumber) {
 		if (twilioConfig.isMockEnabled()) {
 			log.info("[MOCK] OTP sent to {} — use code 123456", phoneNumber);
@@ -45,6 +47,7 @@ public class TwilioVerifyService {
 	}
 
 	/** Verifies the OTP code for the phone number via Twilio Verify and returns true if approved. */
+	@CircuitBreaker(name = "twilio-verify")
 	public boolean verifyOtp(String phoneNumber, String code) {
 		if (twilioConfig.isMockEnabled()) {
 			return "123456".equals(code);

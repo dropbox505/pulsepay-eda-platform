@@ -10,7 +10,7 @@
 	</parent>
 
 	<artifactId>pulsepay-account-service</artifactId>
-	<name>Account Service</name>
+	<name>PulsePay Account Service</name>
 	<description>Core Account Service with Hexagonal Architecture, CQRS, Outbox, and Saga Patterns</description>
 
 	<dependencies>

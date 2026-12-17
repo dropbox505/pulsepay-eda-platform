@@ -12,7 +12,7 @@
     </parent>
 
     <artifactId>pulsepay-fraud-service</artifactId>
-    <name>Fraud Service</name>
+    <name>PulsePay Fraud Service</name>
     <description>Fraud Detection Service for Digital Banking EDA Platform</description>
 
     <dependencies>

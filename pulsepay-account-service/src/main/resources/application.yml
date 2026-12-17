@@ -4,10 +4,10 @@ spring:
       enabled: true
   lifecycle:
     timeout-per-shutdown-phase: 30s
-  profiles:
-    active: dev
   application:
     name: pulsepay-account-service
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
 
 server:
   port: 8081
@@ -25,26 +25,24 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics,prometheus
+        include: [health, info, metrics]
   endpoint:
     health:
-      show-details: when_authorized
+      show-details: always
   health:
     livenessstate:
       enabled: true
     readinessstate:
       enabled: true
-  tracing:
-    sampling:
-      probability: 1.0
-  zipkin:
-    tracing:
-      endpoint: ${ZIPKIN_TRACING_ENDPOINT:http://localhost:9411/api/v2/spans}
+#  tracing:
+#    sampling:
+#      probability: 1.0
+#  zipkin:
+#    tracing:
+#      endpoint: ${ZIPKIN_TRACING_ENDPOINT:http://localhost:9411/api/v2/spans}
 
 eureka:
   client:
-    service-url:
-      defaultZone: http://localhost:8761/eureka/
     register-with-eureka: true
     fetch-registry: true
   instance:
@@ -66,20 +64,3 @@ cors:
   allowed-origins:
     - http://localhost:3000
     - http://localhost:4200
-
-# ---------------------------------------------------------------------------
-# Kafka — base defaults (overridden per environment in application-{profile}.yml)
-# Credentials are read from KAFKA_API_KEY / KAFKA_API_SECRET env vars.
-# Empty defaults here mean no SASL is applied when the env vars are absent
-# (allows local plain-text Kafka without any changes to this file).
-# ---------------------------------------------------------------------------
-kafka:
-  sasl:
-    username: ${KAFKA_API_KEY:}
-    password: ${KAFKA_API_SECRET:}
-  producer:
-    max-block-ms: 30000
-    request-timeout-ms: 30000
-    delivery-timeout-ms: 120000
-  admin:
-    fail-fast: false

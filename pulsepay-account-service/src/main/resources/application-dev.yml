@@ -1,8 +1,8 @@
 spring:
   datasource:
-    url: jdbc:postgresql://idempotencey-huge-front.sage.cloud.layerbase.dev:5432/pulsepay_account_db
-    username: postgres
-    password: ${DB_PASSWORD}
+    url: ${DB_URL:jdbc:postgresql://idempotencey-huge-front.sage.cloud.layerbase.dev:5432/pulsepay_account_db?sslmode=require}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:8tVc1vSvQxMETD5Qd9L86QzE}
     driver-class-name: org.postgresql.Driver
     hikari:
       connection-timeout: 20000
@@ -11,7 +11,6 @@ spring:
       idle-timeout: 300000
       pool-name: AccountHikariPool
       max-lifetime: 1200000
-
   jpa:
     hibernate:
       ddl-auto: ${DDL_AUTO:create}
@@ -38,27 +37,27 @@ spring:
 
   data:
     redis:
-      host: localhost
-      port: 6379
-      password: ${REDIS_PASSWORD}
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:pulsepay_redis_secret}
       timeout: 2000
       lettuce:
         pool:
           max-active: 8
           max-idle: 8
           min-idle: 2
-          max-wait: -1ms
+          max-wait: 1000ms
 
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:pkc-56d1g.eastus.azure.confluent.cloud:9092}
     consumer:
       group-id: pulsepay-account-svc-group
     properties:
-      sasl.mechanism: PLAIN
-      security.protocol: SASL_SSL
+      sasl.mechanism: ${KAFKA_SASL_MECHANISM:PLAIN}
+      security.protocol: ${KAFKA_SECURITY_PROTOCOL:SASL_SSL}
     sasl:
-      username: ${KAFKA_API_KEY}
-      password: ${KAFKA_API_SECRET}
+      username: ${KAFKA_API_KEY:TO6AB2CRKUMRSM72}
+      password: ${KAFKA_API_SECRET:cfltIMdtENGc0yKcSt6TEfS99Y8S4DbfepgqJN6867sgo+5Urb6/Q7UhvRtlx1Xw}
     producer:
       max-block-ms: 10000
       request-timeout-ms: 30000
@@ -68,7 +67,12 @@ spring:
       fail-fast: false
 
 jwt:
-  secret: ${JWT_SECRET}
+  secret: ${JWT_SECRET:dGVzdC1kZXYtand0LXNlY3JldC1rZXktZm9yLWxvY2FsLWRldmVsb3BtZW50LW9ubHk=}
+  
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_CLIENT_SVC_URL:http://eurekauser:eurekapass@localhost:8761/eureka/}  
 
 resilience4j:
   circuitbreaker:
@@ -97,7 +101,5 @@ resilience4j:
         limit-refresh-period: 1m
         timeout-duration: 0
 
-eureka:
-  client:
-    service-url:
-      defaultZone: ${EUREKA_CLIENT_SERVICEURL_DEFAULTZONE}
+
+

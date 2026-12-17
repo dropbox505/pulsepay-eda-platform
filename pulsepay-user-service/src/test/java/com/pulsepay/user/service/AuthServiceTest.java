@@ -24,6 +24,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Instant;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -104,7 +105,7 @@ class AuthServiceTest {
         when(passwordEncoder.matches("P@ssw0rd!", user.getPasswordHash())).thenReturn(true);
         when(jwtService.generateAccessToken(user)).thenReturn("access-token-abc");
         when(refreshTokenService.create(user)).thenReturn(rt);
-        doNothing().when(kafkaNotificationService).publishUserLogin(any());
+        doReturn(CompletableFuture.completedFuture(null)).when(kafkaNotificationService).publishUserLogin(any());
 
         AuthResponse response = authService.login(req);
 
@@ -172,7 +173,7 @@ class AuthServiceTest {
         User user = buildUser(UserStatus.ACTIVE);
 
         when(userService.findByEmail("test@example.com")).thenReturn(user);
-        doNothing().when(kafkaNotificationService).publishUserLogout(any());
+        doReturn(CompletableFuture.completedFuture(null)).when(kafkaNotificationService).publishUserLogout(any());
 
         authService.logout(null, jti, "test@example.com");
 
@@ -185,7 +186,7 @@ class AuthServiceTest {
         User user = buildUser(UserStatus.ACTIVE);
 
         when(userService.findByEmail("test@example.com")).thenReturn(user);
-        doNothing().when(kafkaNotificationService).publishUserLogout(any());
+        doReturn(CompletableFuture.completedFuture(null)).when(kafkaNotificationService).publishUserLogout(any());
 
         authService.logout(null, null, "test@example.com");
 
@@ -199,7 +200,7 @@ class AuthServiceTest {
         User user = buildUser(UserStatus.ACTIVE);
 
         when(userService.findByEmail("test@example.com")).thenReturn(user);
-        doNothing().when(kafkaNotificationService).publishUserLogout(any());
+        doReturn(CompletableFuture.completedFuture(null)).when(kafkaNotificationService).publishUserLogout(any());
 
         authService.logout(req, null, "test@example.com");
 
@@ -212,7 +213,7 @@ class AuthServiceTest {
         User user = buildUser(UserStatus.ACTIVE);
 
         when(userService.findByEmail("test@example.com")).thenReturn(user);
-        doNothing().when(kafkaNotificationService).publishUserLogout(any());
+        doReturn(CompletableFuture.completedFuture(null)).when(kafkaNotificationService).publishUserLogout(any());
 
         authService.logout(null, "some-jti", "test@example.com");
 
@@ -236,7 +237,7 @@ class AuthServiceTest {
         String jti = "jti-all-devices";
 
         when(userService.findByEmail("test@example.com")).thenReturn(user);
-        doNothing().when(kafkaNotificationService).publishUserLogout(any());
+        doReturn(CompletableFuture.completedFuture(null)).when(kafkaNotificationService).publishUserLogout(any());
 
         authService.logoutAll("test@example.com", jti);
 
@@ -252,7 +253,7 @@ class AuthServiceTest {
         User user = buildUser(UserStatus.ACTIVE);
 
         when(userService.findByEmail("test@example.com")).thenReturn(user);
-        doNothing().when(kafkaNotificationService).publishUserLogout(any());
+        doReturn(CompletableFuture.completedFuture(null)).when(kafkaNotificationService).publishUserLogout(any());
 
         authService.logoutAll("test@example.com", null);
 
@@ -271,7 +272,7 @@ class AuthServiceTest {
 
         when(userService.findByEmail("test@example.com")).thenReturn(user);
         when(passwordResetService.createToken(user)).thenReturn(token);
-        doNothing().when(kafkaNotificationService).publishPasswordReset(any());
+        doReturn(CompletableFuture.completedFuture(null)).when(kafkaNotificationService).publishPasswordReset(any());
 
         assertDoesNotThrow(() -> authService.forgotPassword(req));
 
@@ -367,7 +368,7 @@ class AuthServiceTest {
         when(passwordEncoder.matches("P@ssw0rd!", user.getPasswordHash())).thenReturn(true);
         when(jwtService.generateAccessToken(user)).thenReturn("access-token-deleted");
         when(refreshTokenService.create(user)).thenReturn(rt);
-        doNothing().when(kafkaNotificationService).publishUserLogin(any());
+        doReturn(CompletableFuture.completedFuture(null)).when(kafkaNotificationService).publishUserLogin(any());
 
         // Currently succeeds – DELETED status is not blocked (production gap)
         AuthResponse resp = authService.login(req);
@@ -451,7 +452,7 @@ class AuthServiceTest {
         doNothing().when(otpService).invalidate("+919876543210");
         when(jwtService.generateAccessToken(user)).thenReturn("otp-access-token");
         when(refreshTokenService.create(user)).thenReturn(rt);
-        doNothing().when(kafkaNotificationService).publishUserLogin(any());
+        doReturn(CompletableFuture.completedFuture(null)).when(kafkaNotificationService).publishUserLogin(any());
 
         AuthResponse resp = authService.verifyOtpAndLogin(req);
 
@@ -504,7 +505,7 @@ class AuthServiceTest {
         User user = buildUser(UserStatus.ACTIVE);
         // revokeAllByUser is a no-op when there are no tokens; mock does nothing by default
         when(userService.findByEmail("test@example.com")).thenReturn(user);
-        doNothing().when(kafkaNotificationService).publishUserLogout(any());
+        doReturn(CompletableFuture.completedFuture(null)).when(kafkaNotificationService).publishUserLogout(any());
 
         assertDoesNotThrow(() -> authService.logoutAll("test@example.com", "some-jti"));
 

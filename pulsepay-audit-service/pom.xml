@@ -12,7 +12,7 @@
     </parent>
 
     <artifactId>pulsepay-audit-service</artifactId>
-    <name>Audit Service</name>
+    <name>PulsePay Audit Service</name>
     <description>Audit Service for Banking EDA Platform — immutable event log with tamper detection</description>
 
     <dependencies>

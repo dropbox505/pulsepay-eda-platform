@@ -3,6 +3,7 @@ package com.pulsepay.user;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
+import org.springframework.cloud.client.discovery.simple.SimpleDiscoveryClientAutoConfiguration;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
@@ -11,7 +12,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
  * @author hamaridi
  * @date 11-12-2026
  */
-@SpringBootApplication
+@SpringBootApplication(exclude = {SimpleDiscoveryClientAutoConfiguration.class})
 @ConfigurationPropertiesScan
 @EnableScheduling
 public class UserServiceApplication {

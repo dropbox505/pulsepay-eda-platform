@@ -5,6 +5,7 @@ import com.pulsepay.fraud.entity.FraudRecord;
 import com.pulsepay.fraud.events.FraudAlertRaisedEvent;
 import com.pulsepay.fraud.events.FraudCaseCreatedEvent;
 
+import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.core.KafkaTemplate;
@@ -26,7 +27,8 @@ public class FraudEventPublisher {
 
     private static final String FRAUD_CHECKED_TOPIC = "pulsepay.account.fraud.checked";
 
-    public void publishFraudChecked(FraudRecord fraudRecord) {
+    @CircuitBreaker(name = "downstream")
+    public CompletableFuture<SendResult<String, Object>> publishFraudChecked(FraudRecord fraudRecord) {
         Map<String, Object> event = new HashMap<>();
         event.put("eventId", UUID.randomUUID().toString());
         event.put("eventType", "AccountFraudChecked");
@@ -41,7 +43,7 @@ public class FraudEventPublisher {
         CompletableFuture<SendResult<String, Object>> future =
                 kafkaTemplate.send(FRAUD_CHECKED_TOPIC, fraudRecord.getAccountId(), event);
 
-        future.whenComplete((result, ex) -> {
+        return future.whenComplete((result, ex) -> {
             if (ex != null) {
                 log.error("Failed to publish FraudCheckedEvent for accountId: {}, fraudId: {}",
                         fraudRecord.getAccountId(), fraudRecord.getFraudId(), ex);
@@ -55,8 +57,9 @@ public class FraudEventPublisher {
         });
     }
 
-    public void publishFraudAlertRaisedEvent(FraudAlertRaisedEvent event) {
-        kafkaTemplate.send(KafkaTopics.FRAUD_ALERT_RAISED, event.accountId(), event)
+    @CircuitBreaker(name = "downstream")
+    public CompletableFuture<SendResult<String, Object>> publishFraudAlertRaisedEvent(FraudAlertRaisedEvent event) {
+        return kafkaTemplate.send(KafkaTopics.FRAUD_ALERT_RAISED, event.accountId(), event)
                 .whenComplete((result, ex) -> {
                     if (ex != null) {
                         log.error("Failed to publish FraudAlertRaisedEvent for accountId: {}, fraudAlertId: {}",
@@ -68,8 +71,9 @@ public class FraudEventPublisher {
                 });
     }
 
-    public void publishFraudCaseCreatedEvent(FraudCaseCreatedEvent event) {
-        kafkaTemplate.send(KafkaTopics.FRAUD_CASE_CREATED, event.accountId(), event)
+    @CircuitBreaker(name = "downstream")
+    public CompletableFuture<SendResult<String, Object>> publishFraudCaseCreatedEvent(FraudCaseCreatedEvent event) {
+        return kafkaTemplate.send(KafkaTopics.FRAUD_CASE_CREATED, event.accountId(), event)
                 .whenComplete((result, ex) -> {
                     if (ex != null) {
                         log.error("Failed to publish FraudCaseCreatedEvent for accountId: {}, fraudCaseId: {}",

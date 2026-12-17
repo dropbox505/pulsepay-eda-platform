@@ -3,8 +3,8 @@ spring:
     allow-bean-definition-overriding: true
   data:
     redis:
-      host: localhost
-      port: 6379
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
       password: ${REDIS_PASSWORD}
       timeout: 3000ms
       lettuce:
@@ -83,14 +83,14 @@ management:
 #      probability: 1.0
 #  zipkin:
 #    tracing:
-#      endpoint: http://localhost:9411/api/v2/spans
+#      endpoint: ${ZIPKIN_TRACING_ENDPOINT:http://localhost:9411/api/v2/spans}
   endpoints:
     web:
       exposure:
-        include: "*"
+        include: [health, info, metrics]
   endpoint:
     health:
-      show-details: always
+      show-details: when-authorized
 
 eureka:
   client:
@@ -100,3 +100,89 @@ eureka:
     register-with-eureka: true
   instance:
     prefer-ip-address: true
+
+
+# Resilience policies for downstream service routes.
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        register-health-indicator: true
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 20
+        minimum-number-of-calls: 10
+        failure-rate-threshold: 50
+        slow-call-rate-threshold: 80
+        slow-call-duration-threshold: 3s
+        wait-duration-in-open-state: 30s
+        permitted-number-of-calls-in-half-open-state: 5
+        automatic-transition-from-open-to-half-open-enabled: true
+    instances:
+      account-cb:
+        base-config: default
+      kyc-cb:
+        base-config: default
+      fraud-cb:
+        base-config: default
+        failure-rate-threshold: 30
+        wait-duration-in-open-state: 20s
+      notification-cb:
+        base-config: default
+      audit-cb:
+        base-config: default
+      analytics-cb:
+        base-config: default
+        failure-rate-threshold: 70
+      user-cb:
+        base-config: default
+      transaction-cb:
+        base-config: default
+        failure-rate-threshold: 30
+        wait-duration-in-open-state: 15s
+  timelimiter:
+    configs:
+      default:
+        timeout-duration: 5s
+        cancel-running-future: true
+    instances:
+      account-cb:
+        timeout-duration: 5s
+      kyc-cb:
+        timeout-duration: 10s
+      fraud-cb:
+        timeout-duration: 3s
+      notification-cb:
+        timeout-duration: 5s
+      audit-cb:
+        timeout-duration: 5s
+      analytics-cb:
+        timeout-duration: 15s
+      transaction-cb:
+        timeout-duration: 5s
+  retry:
+    configs:
+      default:
+        max-attempts: 3
+        wait-duration: 500ms
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
+        retry-exceptions:
+          - java.io.IOException
+          - java.util.concurrent.TimeoutException
+          - org.springframework.cloud.gateway.support.NotFoundException
+        ignore-exceptions:
+          - com.pulsepay.gateway.exception.AuthenticationException
+    instances:
+      account-service:
+        base-config: default
+      kyc-service:
+        base-config: default
+      fraud-service:
+        base-config: default
+        max-attempts: 2
+      notification-service:
+        base-config: default
+      audit-service:
+        base-config: default
+      analytics-service:
+        base-config: default

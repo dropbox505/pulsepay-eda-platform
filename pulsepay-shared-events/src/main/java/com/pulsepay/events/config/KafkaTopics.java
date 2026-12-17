@@ -12,6 +12,13 @@ public final class KafkaTopics {
     private KafkaTopics() {
         throw new UnsupportedOperationException("KafkaTopics is a constants class.");
     }
+    
+    // =========================================================================
+    //  USER DOMAIN (5 topics)
+    //  Published by: user-service
+    // =========================================================================
+    public static final String USER_CREATED = "pulsepay.user.created";
+    
 
     // =========================================================================
     //  ACCOUNT DOMAIN (5 topics)

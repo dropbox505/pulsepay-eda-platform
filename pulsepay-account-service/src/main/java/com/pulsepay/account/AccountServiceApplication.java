@@ -13,7 +13,6 @@ import org.springframework.cloud.client.discovery.simple.SimpleDiscoveryClientAu
  */
 @SpringBootApplication(exclude = {SimpleDiscoveryClientAutoConfiguration.class})
 @EnableDiscoveryClient
-//@SpringBootApplication
 public class AccountServiceApplication {
 
     /** Bootstraps the Spring Boot application context. */

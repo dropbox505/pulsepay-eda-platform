@@ -7,6 +7,7 @@ import com.pulsepay.notification.events.NotificationFailedEvent;
 import com.pulsepay.notification.kafka.producer.NotificationEventPublisher;
 import com.pulsepay.notification.repository.NotificationRecordRepository;
 
+import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.mail.MailException;
@@ -43,6 +44,7 @@ public class NotificationApplicationService {
      * Sends an HTML email. If mail is not configured, logs gracefully and continues.
      * Delegates to {@link #sendEmail(String, String, String, NotificationRecord)} with no record context.
      */
+    @CircuitBreaker(name = "mail-sender")
     public void sendEmail(String to, String subject, String body) {
         sendEmail(to, subject, body, null);
     }

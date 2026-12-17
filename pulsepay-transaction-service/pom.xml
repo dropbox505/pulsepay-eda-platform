@@ -12,7 +12,7 @@
     </parent>
 
     <artifactId>pulsepay-transaction-service</artifactId>
-    <name>Transaction Service</name>
+    <name>PulsePay Transaction Service</name>
     <description>Transaction Service — money transfers, deposits, withdrawals, event-driven banking</description>
 
     <dependencies>
