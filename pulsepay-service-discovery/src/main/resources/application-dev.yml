@@ -10,14 +10,12 @@ eureka:
     enable-self-preservation: false
     eviction-interval-timer-in-ms: 5000
 
+# Basic security – protects the Eureka dashboard and REST API
 spring:
-  # Basic security – protects the Eureka dashboard and REST API
   security:
     user:
-      name: ${EUREKA_USERNAME}
-      password: ${EUREKA_PASSWORD}
-
-
+      name: ${EUREKA_USERNAME:eurekauser}
+      password: ${EUREKA_PASSWORD:eurekapass}
 
 
 resilience4j:

@@ -7,7 +7,7 @@ spring:
   application:
     name: pulsepay-service-discovery
   profiles:
-    active: ${SPRING_PROFILES_ACTIVE}
+    active: ${SPRING_PROFILES_ACTIVE:local}
   web:
     error:
       include-binding-errors: always

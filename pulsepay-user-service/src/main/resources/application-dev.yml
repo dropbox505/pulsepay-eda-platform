@@ -65,7 +65,6 @@ spring:
       retries: 5
     admin:
       fail-fast: false
-
       
 jwt:
   secret: ${JWT_SECRET:dGVzdC1kZXYtand0LXNlY3JldC1rZXktZm9yLWxvY2FsLWRldmVsb3BtZW50LW9ubHk=}

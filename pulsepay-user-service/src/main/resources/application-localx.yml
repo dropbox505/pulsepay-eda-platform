@@ -1,0 +1,160 @@
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/pulsepay_user_db?sslmode=require}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:8tVc1vSvQxMETD5Qd9L86QzE}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      connection-timeout: 20000
+      minimum-idle: 0
+      maximum-pool-size: 3
+      idle-timeout: 300000
+      pool-name: UserHikariPool
+      max-lifetime: 1200000
+  jpa:
+    hibernate:
+      ddl-auto: ${DDL_AUTO:create}
+    show-sql: true
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
+        jdbc:
+          batch_size: 20
+          order_inserts: true
+          order_updates: true
+        default_schema: public
+    open-in-view: false
+
+  flyway:
+    enabled: false
+    locations: classpath:db/migration
+    baseline-on-migrate: false
+    validate-on-migrate: true
+    clean-disabled: true
+
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:pulsepay_redis_secret}
+      timeout: 2000ms
+      lettuce:
+        pool:
+          max-active: 8
+          max-idle: 4
+          min-idle: 1
+          max-wait: 1000ms
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:pkc-56d1g.eastus.azure.confluent.cloud:9092}
+    consumer:
+      group-id: pulsepay-user-svc-group
+    topics:
+      user-events: ${KAFKA_TOPIC_USER_EVENTS:user.events}
+    properties:
+      sasl.mechanism: ${KAFKA_SASL_MECHANISM:PLAIN}
+      security.protocol: ${KAFKA_SECURITY_PROTOCOL:SASL_SSL}
+    sasl:
+      username: ${KAFKA_API_KEY:TO6AB2CRKUMRSM72}
+      password: ${KAFKA_API_SECRET:cfltIMdtENGc0yKcSt6TEfS99Y8S4DbfepgqJN6867sgo+5Urb6/Q7UhvRtlx1Xw}}
+    producer:
+      max-block-ms: 10000
+      request-timeout-ms: 30000
+      delivery-timeout-ms: 120000
+      retries: 5
+    admin:
+      fail-fast: false
+    
+jwt:
+  secret: ${JWT_SECRET:dGVzdC1kZXYtand0LXNlY3JldC1rZXktZm9yLWxvY2FsLWRldmVsb3BtZW50LW9ubHk=}
+  issuer: pulsepay-user-service
+  access-token:
+    expiration: 86400000
+  refresh-token:
+    expiration: 604800000
+
+otp:
+  ttl-seconds: 300
+  rate-limit-window: 60
+  max-attempts: 3
+
+password-reset:
+  token-expiry-minutes: 60
+
+app:
+  password-reset:
+    base-url: ${APP_BASE_URL:http://localhost:3000}
+
+twilio:
+  account-sid: ${TWILIO_ACCOUNT_SID:ACaba9ca9e4755fd1cc495be5d97133223}
+  auth-token: ${TWILIO_AUTH_TOKEN:933a633dc2369998f980fa612cc670b7}
+  verify:
+    service-sid: ${TWILIO_SERVICE_SID:VA498636857bd246a19ff7c8f91dac2ed5}
+  mock-enabled: false
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_CLIENT_SVC_URL:http://eurekauser:eurekapass@localhost:8761/eureka/}
+
+
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        register-health-indicator: true
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 20
+        minimum-number-of-calls: 10
+        failure-rate-threshold: 50
+        slow-call-rate-threshold: 80
+        slow-call-duration-threshold: 3s
+        wait-duration-in-open-state: 30s
+        permitted-number-of-calls-in-half-open-state: 5
+        automatic-transition-from-open-to-half-open-enabled: true
+    instances:
+      downstream:
+        base-config: default
+      twilio-verify:
+        base-config: default
+        ignore-exceptions:
+          - com.pulsepay.user.exception.OtpException
+  retry:
+    configs:
+      default:
+        max-attempts: 3
+        wait-duration: 500ms
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
+        retry-exceptions:
+          - java.io.IOException
+          - java.util.concurrent.TimeoutException
+    instances:
+      downstream:
+        base-config: default
+  bulkhead:
+    configs:
+      default:
+        max-concurrent-calls: 50
+        max-wait-duration: 0
+    instances:
+      downstream:
+        base-config: default
+  ratelimiter:
+    configs:
+      default:
+        limit-for-period: 100
+        limit-refresh-period: 1s
+        timeout-duration: 0
+    instances:
+      downstream:
+        base-config: default
+  timelimiter:
+    configs:
+      default:
+        timeout-duration: 5s
+        cancel-running-future: true
+    instances:
+      downstream:
+        base-config: default

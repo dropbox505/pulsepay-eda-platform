@@ -7,7 +7,7 @@ spring:
   application:
     name: pulsepay-kyc-service
   profiles:
-    active: ${SPRING_PROFILES_ACTIVE:dev}  
+    active: ${SPRING_PROFILES_ACTIVE:local}  
   web:
     error:
       include-message: always
