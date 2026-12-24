@@ -63,5 +63,8 @@ springdoc:
 
 cors:
   allowed-origins:
-    - http://localhost:3000
-    - http://localhost:4200
+    - ${CORS_ALLOWED_ORIGIN_1:http://localhost:3000}
+    - ${CORS_ALLOWED_ORIGIN_2:http://localhost:4200}
+
+saga:
+  recovery-delay-ms: ${SAGA_RECOVERY_DELAY_MS:60000}

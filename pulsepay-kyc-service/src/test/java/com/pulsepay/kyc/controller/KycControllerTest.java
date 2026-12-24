@@ -21,6 +21,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -51,9 +55,21 @@ import com.pulsepay.kyc.service.KycApplicationService;
  *   api_user    / api123     → ROLE_USER
  */
 @WebMvcTest(KycController.class)
-@Import(com.pulsepay.kyc.config.SecurityConfig.class)
+@Import({com.pulsepay.kyc.config.SecurityConfig.class,
+        KycControllerTest.JacksonTestConfiguration.class})
 @DisplayName("KycController Web Layer Tests")
 class KycControllerTest {
+
+    @TestConfiguration
+    static class JacksonTestConfiguration {
+        @Bean
+        ObjectMapper objectMapper() {
+            ObjectMapper mapper = new ObjectMapper();
+            mapper.registerModule(new JavaTimeModule());
+            mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+            return mapper;
+        }
+    }
 
     @Autowired
     private MockMvc mockMvc;

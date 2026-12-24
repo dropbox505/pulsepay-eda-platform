@@ -1,5 +1,7 @@
 package com.pulsepay.account.security;
 
+import com.pulsepay.account.constants.HttpHeaderConstants;
+import com.pulsepay.account.constants.SecurityConstants;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -30,8 +32,6 @@ import java.util.stream.Collectors;
 @Slf4j
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
-    private static final String AUTHORIZATION_HEADER = "Authorization";
-    private static final String BEARER_PREFIX = "Bearer ";
 
     private final JwtTokenProvider jwtTokenProvider;
 
@@ -71,11 +71,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     /** Extracts the JWT string from the Authorization Bearer header, returning null if absent or malformed. */
     private String extractJwtFromRequest(HttpServletRequest request) {
-        String bearerToken = request.getHeader(AUTHORIZATION_HEADER);
+        String bearerToken = request.getHeader(HttpHeaderConstants.AUTHORIZATION);
         if (StringUtils.hasText(bearerToken)
-                && bearerToken.length() > BEARER_PREFIX.length()
-                && bearerToken.regionMatches(true, 0, BEARER_PREFIX, 0, BEARER_PREFIX.length())) {
-            String jwt = bearerToken.substring(BEARER_PREFIX.length()).trim();
+                && bearerToken.length() > SecurityConstants.BEARER_PREFIX.length()
+                && bearerToken.regionMatches(true, 0, SecurityConstants.BEARER_PREFIX, 0,
+                        SecurityConstants.BEARER_PREFIX.length())) {
+            String jwt = bearerToken.substring(SecurityConstants.BEARER_PREFIX.length()).trim();
             return StringUtils.hasText(jwt) ? jwt : null;
         }
         return null;

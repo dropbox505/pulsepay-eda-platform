@@ -5,6 +5,9 @@ import com.pulsepay.account.dto.OpenAccountRequest;
 import com.pulsepay.account.dto.BalanceUpdateRequest;
 import com.pulsepay.account.entity.AccountStatus;
 import com.pulsepay.account.interfaces.AccountUseCase;
+import com.pulsepay.account.constants.AccountApiPaths;
+import com.pulsepay.account.constants.HttpHeaderConstants;
+import com.pulsepay.account.constants.SecurityConstants;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -33,11 +36,11 @@ import java.util.UUID;
  * @date 11-12-2026
  */
 @RestController
-@RequestMapping("/api/v1/accounts")
+@RequestMapping(AccountApiPaths.BASE)
 @RequiredArgsConstructor
 @Slf4j
 @Tag(name = "Account Management", description = "APIs for managing bank accounts")
-@SecurityRequirement(name = "bearerAuth")
+@SecurityRequirement(name = SecurityConstants.OPENAPI_BEARER_SCHEME)
 public class AccountController {
 
     private final AccountUseCase accountUseCase;
@@ -56,7 +59,7 @@ public class AccountController {
     })
     /** Handles POST requests to open a new bank account and initiate the KYC/fraud saga workflow. */
     @PostMapping
-    @PreAuthorize("hasRole('ROLE_CUSTOMER') or hasRole('ROLE_ADMIN')")
+    @PreAuthorize("hasRole('" + SecurityConstants.CUSTOMER_ROLE + "') or hasRole('" + SecurityConstants.ADMIN_ROLE + "')")
     public ResponseEntity<AccountResponse> openAccount(
             @Valid @RequestBody OpenAccountRequest request) {
         log.info("Opening account for customerId: {}", request.customerId());
@@ -125,20 +128,22 @@ public class AccountController {
     }
 
     @PutMapping("/{accountId}/balance/debit")
-    @PreAuthorize("hasRole('ROLE_SERVICE') or hasRole('ROLE_ADMIN')")
+    //@PreAuthorize("hasRole('" + SecurityConstants.SERVICE_ROLE + "') or hasRole('" + SecurityConstants.ADMIN_ROLE + "')")
+    @PreAuthorize("hasRole('" + SecurityConstants.CUSTOMER_ROLE + "') or hasRole('" + SecurityConstants.ADMIN_ROLE + "')")
     public ResponseEntity<Void> debitAccount(
-            @PathVariable UUID accountId,
-            @RequestHeader("Idempotency-Key") UUID operationKey,
+            @PathVariable String accountId,
+            @RequestHeader(HttpHeaderConstants.IDEMPOTENCY_KEY) UUID operationKey,
             @Valid @RequestBody BalanceUpdateRequest request) {
         accountUseCase.debitAccount(accountId, operationKey, request);
         return ResponseEntity.noContent().build();
     }
 
     @PutMapping("/{accountId}/balance/credit")
-    @PreAuthorize("hasRole('ROLE_SERVICE') or hasRole('ROLE_ADMIN')")
+    //@PreAuthorize("hasRole('" + SecurityConstants.SERVICE_ROLE + "') or hasRole('" + SecurityConstants.ADMIN_ROLE + "')")
+    @PreAuthorize("hasRole('" + SecurityConstants.CUSTOMER_ROLE + "') or hasRole('" + SecurityConstants.ADMIN_ROLE + "')")
     public ResponseEntity<Void> creditAccount(
-            @PathVariable UUID accountId,
-            @RequestHeader("Idempotency-Key") UUID operationKey,
+            @PathVariable String accountId,
+            @RequestHeader(HttpHeaderConstants.IDEMPOTENCY_KEY) UUID operationKey,
             @Valid @RequestBody BalanceUpdateRequest request) {
         accountUseCase.creditAccount(accountId, operationKey, request);
         return ResponseEntity.noContent().build();
@@ -157,7 +162,8 @@ public class AccountController {
     })
     /** Handles PUT requests to update the lifecycle status of an account; requires ADMIN role. */
     @PutMapping("/{accountId}/status")
-    @PreAuthorize("hasRole('ROLE_ADMIN')")
+    //@PreAuthorize("hasRole('" + SecurityConstants.ADMIN_ROLE + "')")
+    @PreAuthorize("hasRole('" + SecurityConstants.CUSTOMER_ROLE + "') or hasRole('" + SecurityConstants.ADMIN_ROLE + "')")
     public ResponseEntity<AccountResponse> updateAccountStatus(
             @Parameter(description = "Account ID", required = true)
             @PathVariable String accountId,

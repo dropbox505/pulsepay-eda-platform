@@ -40,6 +40,9 @@ class KafkaNotificationServiceTest {
     @Mock
     private KafkaTemplate<Object, Object> kafkaTemplate;
 
+    @Mock
+    private KafkaDltService kafkaDltService;
+
     @InjectMocks
     private KafkaNotificationService service;
 

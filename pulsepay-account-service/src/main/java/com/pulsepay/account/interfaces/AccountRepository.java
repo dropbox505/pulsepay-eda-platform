@@ -15,7 +15,7 @@ public interface AccountRepository {
 
     Optional<Account> findByAccountId(String accountId);
 
-    Optional<Account> findByIdForUpdate(UUID id);
+    Optional<Account> findByIdForUpdate(String accountId);
 
     Optional<Account> findByAccountNumber(String accountNumber);
 

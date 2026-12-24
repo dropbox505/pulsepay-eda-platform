@@ -1,5 +1,8 @@
 package com.pulsepay.account.security;
 
+import com.pulsepay.account.constants.AccountApiPaths;
+import com.pulsepay.account.constants.HttpHeaderConstants;
+import com.pulsepay.account.constants.SecurityConstants;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -40,7 +43,7 @@ public class SecurityConfig {
     /** Creates a BCryptPasswordEncoder with strength 12 for password hashing. */
     @Bean
     public BCryptPasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder(12);
+        return new BCryptPasswordEncoder(SecurityConstants.BCRYPT_STRENGTH);
     }
 
     /** Configures the security filter chain with stateless sessions, JWT filter, and endpoint authorization rules. */
@@ -55,13 +58,13 @@ public class SecurityConfig {
                 ex.authenticationEntryPoint(jwtAuthEntryPoint))
             .authorizeHttpRequests(auth -> auth
                 // Health and monitoring
-                .requestMatchers("/actuator/health", "/actuator/info").permitAll()
+                .requestMatchers(AccountApiPaths.ACTUATOR_HEALTH, AccountApiPaths.ACTUATOR_INFO).permitAll()
                 // OpenAPI / Swagger
                 .requestMatchers(
-                    "/swagger-ui/**",
-                    "/swagger-ui.html",
-                    "/v3/api-docs/**",
-                    "/v3/api-docs.yaml"
+                    AccountApiPaths.SWAGGER_UI,
+                    AccountApiPaths.SWAGGER_UI_HTML,
+                    AccountApiPaths.OPENAPI_DOCS,
+                    AccountApiPaths.OPENAPI_YAML
                 ).permitAll()
                 // All other endpoints require authentication
                 .anyRequest().authenticated()
@@ -76,21 +79,29 @@ public class SecurityConfig {
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
         config.setAllowedOrigins(allowedOrigins);
-        config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+        config.setAllowedMethods(List.of(
+                HttpMethod.GET.name(),
+                HttpMethod.POST.name(),
+                HttpMethod.PUT.name(),
+                HttpMethod.PATCH.name(),
+                HttpMethod.DELETE.name(),
+                HttpMethod.OPTIONS.name()));
         config.setAllowedHeaders(List.of(
-            "Authorization",
-            "Content-Type",
-            "Accept",
-            "X-Requested-With",
-            "X-Correlation-Id",
-            "X-Request-Id"
+            HttpHeaderConstants.AUTHORIZATION,
+            HttpHeaderConstants.CONTENT_TYPE,
+            HttpHeaderConstants.ACCEPT,
+            HttpHeaderConstants.REQUESTED_WITH,
+            HttpHeaderConstants.CORRELATION_ID,
+            HttpHeaderConstants.REQUEST_ID
         ));
-        config.setExposedHeaders(List.of("Authorization", "X-Correlation-Id"));
+        config.setExposedHeaders(List.of(
+                HttpHeaderConstants.AUTHORIZATION,
+                HttpHeaderConstants.CORRELATION_ID));
         config.setAllowCredentials(true);
-        config.setMaxAge(3600L);
+        config.setMaxAge(SecurityConstants.CORS_MAX_AGE_SECONDS);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
-        source.registerCorsConfiguration("/**", config);
+        source.registerCorsConfiguration(AccountApiPaths.ALL_PATHS, config);
         return source;
     }
 }

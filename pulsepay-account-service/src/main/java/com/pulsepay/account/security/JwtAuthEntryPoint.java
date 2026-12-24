@@ -1,5 +1,7 @@
 package com.pulsepay.account.security;
 
+import com.pulsepay.account.constants.ApiMessages;
+import com.pulsepay.account.constants.HttpHeaderConstants;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -37,7 +39,7 @@ public class JwtAuthEntryPoint implements AuthenticationEntryPoint {
 
         Map<String, Object> error = new HashMap<>();
         error.put("timestamp", LocalDateTime.now().toString());
-        error.put("status", 401);
+        error.put("status", HttpServletResponse.SC_UNAUTHORIZED);
         error.put("error", "Unauthorized");
         error.put("message", "Authentication required. Please provide a valid JWT token.");
         error.put("path", request.getServletPath());

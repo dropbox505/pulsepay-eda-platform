@@ -5,7 +5,9 @@ import com.pulsepay.account.entity.KycStatus;
 import com.pulsepay.account.events.AccountKycCompletedEvent;
 import com.pulsepay.account.interfaces.AccountRepository;
 import com.pulsepay.account.interfaces.CachePort;
-import com.pulsepay.account.kafka.config.KafkaTopics;
+import com.pulsepay.account.constants.ApiMessages;
+import com.pulsepay.account.constants.KafkaEventConstants;
+import com.pulsepay.events.config.KafkaTopics;
 import com.pulsepay.account.saga.AccountOpeningSaga;
 import com.pulsepay.account.entity.ProcessedEvent;
 import com.pulsepay.account.repository.ProcessedEventRepository;
@@ -45,7 +47,7 @@ public class KycEventConsumer {
         try {
             // Idempotency check
             if (processedEventRepository.findByConsumerAndEventId(
-                    "account-kyc-consumer", eventId).isPresent()) {
+                    KafkaEventConstants.KYC_CONSUMER, eventId).isPresent()) {
                 log.info("KYC event already processed: {}", eventId);
                 acknowledgment.acknowledge();
                 return;
@@ -56,7 +58,7 @@ public class KycEventConsumer {
             processKycEvent(event);
 
             processedEventRepository.save(ProcessedEvent.builder()
-                    .consumer("account-kyc-consumer")
+                    .consumer(KafkaEventConstants.KYC_CONSUMER)
                     .eventId(eventId)
                     .processedAt(LocalDateTime.now())
                     .build());
@@ -66,7 +68,7 @@ public class KycEventConsumer {
 
         } catch (Exception e) {
             log.error("Error processing KYC event for key: {}", eventId, e);
-            throw new RuntimeException("Failed to process KYC completed event", e);
+            throw new RuntimeException(ApiMessages.KYC_EVENT_PROCESSING_FAILED, e);
         }
     }
 

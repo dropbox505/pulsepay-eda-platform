@@ -4,7 +4,8 @@ import com.pulsepay.account.entity.AccountStatus;
 import com.pulsepay.account.events.AccountFraudCheckedEvent;
 import com.pulsepay.account.interfaces.AccountRepository;
 import com.pulsepay.account.interfaces.CachePort;
-import com.pulsepay.account.kafka.config.KafkaTopics;
+import com.pulsepay.account.constants.ApiMessages;
+import com.pulsepay.events.config.KafkaTopics;
 import com.pulsepay.account.saga.AccountOpeningSaga;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -56,7 +57,7 @@ public class FraudEventConsumer {
 
         } catch (Exception e) {
             log.error("Error processing fraud event for key: {}", eventId, e);
-            throw new RuntimeException("Failed to process fraud checked event", e);
+            throw new RuntimeException(ApiMessages.FRAUD_EVENT_PROCESSING_FAILED, e);
         }
     }
 

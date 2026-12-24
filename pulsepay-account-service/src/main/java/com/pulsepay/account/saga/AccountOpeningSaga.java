@@ -1,5 +1,7 @@
 package com.pulsepay.account.saga;
 
+import com.pulsepay.account.constants.KafkaEventConstants;
+import com.pulsepay.account.constants.SagaConstants;
 import com.pulsepay.account.entity.*;
 import com.pulsepay.account.events.SagaAccountOpeningCompletedEvent;
 import com.pulsepay.account.events.SagaAccountOpeningFailedEvent;
@@ -34,7 +36,6 @@ import java.util.UUID;
 @Slf4j
 public class AccountOpeningSaga {
 
-    private static final double FRAUD_SCORE_THRESHOLD = 0.7;
 
     private final SagaRepository sagaRepository;
     private final AccountRepository accountRepository;
@@ -49,13 +50,13 @@ public class AccountOpeningSaga {
     public void start(String accountId) {
         log.info("Starting AccountOpeningSaga for accountId: {}", accountId);
 
-        String sagaId = "SAGA-" + UUID.randomUUID().toString();
+        String sagaId = KafkaEventConstants.SAGA_ID_PREFIX + UUID.randomUUID().toString();
 
         AccountSaga saga = AccountSaga.builder()
             .sagaId(sagaId)
             .accountId(accountId)
             .sagaState(SagaState.STARTED)
-            .deadlineAt(LocalDateTime.now().plusMinutes(30))
+            .deadlineAt(LocalDateTime.now().plusMinutes(SagaConstants.SAGA_DEADLINE_MINUTES))
             .build();
 
         sagaRepository.save(saga);
@@ -78,7 +79,7 @@ public class AccountOpeningSaga {
         log.info("KYC completed for accountId: {} with status: {}", accountId, kycStatus);
 
         AccountSaga saga = sagaRepository.findByAccountId(accountId)
-            .orElseThrow(() -> new SagaException("No saga found for accountId: " + accountId));
+            .orElseThrow(() -> new SagaException(SagaConstants.NO_SAGA_FOUND_PREFIX + accountId));
 
         validateSagaTransition(saga, SagaState.KYC_PENDING, SagaState.KYC_COMPLETED);
 
@@ -111,11 +112,11 @@ public class AccountOpeningSaga {
             accountId, fraudScore, isFraudulent);
 
         AccountSaga saga = sagaRepository.findByAccountId(accountId)
-            .orElseThrow(() -> new SagaException("No saga found for accountId: " + accountId));
+            .orElseThrow(() -> new SagaException(SagaConstants.NO_SAGA_FOUND_PREFIX + accountId));
 
         validateSagaTransition(saga, SagaState.FRAUD_PENDING, SagaState.FRAUD_CHECKED);
 
-        if (isFraudulent || fraudScore >= FRAUD_SCORE_THRESHOLD) {
+        if (isFraudulent || fraudScore >= SagaConstants.FRAUD_SCORE_THRESHOLD) {
             log.warn("Fraud detected for account: {}. Score: {}", accountId, fraudScore);
             handleFraudDetected(saga, accountId, fraudScore);
             return;
@@ -136,14 +137,14 @@ public class AccountOpeningSaga {
         log.error("Saga failure for accountId: {}. Reason: {}", accountId, reason);
 
         AccountSaga saga = sagaRepository.findByAccountId(accountId)
-            .orElseThrow(() -> new SagaException("No saga found for accountId: " + accountId));
+            .orElseThrow(() -> new SagaException(SagaConstants.NO_SAGA_FOUND_PREFIX + accountId));
 
         saga.setSagaState(SagaState.COMPENSATING);
         try {
             Map<String, String> compensationData = new HashMap<>();
-            compensationData.put("reason", reason);
-            compensationData.put("accountId", accountId);
-            compensationData.put("failedAt", java.time.LocalDateTime.now().toString());
+            compensationData.put(KafkaEventConstants.REASON_FIELD, reason);
+            compensationData.put(KafkaEventConstants.ACCOUNT_ID_FIELD, accountId);
+            compensationData.put(KafkaEventConstants.FAILED_AT_FIELD, java.time.LocalDateTime.now().toString());
             saga.setCompensationData(objectMapper.writeValueAsString(compensationData));
         } catch (Exception e) {
             log.error("Failed to serialize compensation data", e);
@@ -156,7 +157,7 @@ public class AccountOpeningSaga {
         saga.setSagaState(SagaState.FAILED);
         sagaRepository.save(saga);
 
-        publishSagaFailedKafkaEvent(saga, accountId, reason, "COMPLETED");
+        publishSagaFailedKafkaEvent(saga, accountId, reason, KafkaEventConstants.COMPLETED);
     }
 
     /** Sets the account status to ACTIVE, sends the activation notification, and marks the saga as COMPLETED. */
@@ -179,26 +180,26 @@ public class AccountOpeningSaga {
         try {
             Account account = accountRepository.findByAccountId(accountId).orElse(null);
             String customerId = account != null && account.getCustomer() != null
-                ? account.getCustomer().getCustomerId() : "UNKNOWN";
-            String accountNumber = account != null ? account.getAccountNumber() : "UNKNOWN";
+                ? account.getCustomer().getCustomerId() : KafkaEventConstants.UNKNOWN;
+            String accountNumber = account != null ? account.getAccountNumber() : KafkaEventConstants.UNKNOWN;
             String kycStatus = account != null && account.getCustomer() != null
                 && account.getCustomer().getKycStatus() != null
-                ? account.getCustomer().getKycStatus().name() : "APPROVED";
+                ? account.getCustomer().getKycStatus().name() : KafkaEventConstants.APPROVED;
 
             SagaAccountOpeningCompletedEvent completedEvent = new SagaAccountOpeningCompletedEvent(
                 UUID.randomUUID().toString(),
-                "SAGA_ACCOUNT_OPENING_COMPLETED",
+                KafkaEventConstants.SAGA_ACCOUNT_OPENING_COMPLETED,
                 saga.getSagaId(),
                 accountId,
                 customerId,
                 accountNumber,
                 kycStatus,
-                "CLEARED",
-                0L,
+                KafkaEventConstants.CLEARED,
+                SagaConstants.TOTAL_DURATION_MS_ZERO,
                 Instant.now(),
                 Instant.now(),
                 UUID.randomUUID().toString(),
-                1
+                SagaConstants.EVENT_VERSION
             );
             kafkaEventPublisher.publishSagaCompletedEvent(completedEvent);
         } catch (Exception e) {
@@ -213,13 +214,13 @@ public class AccountOpeningSaga {
         saga.setSagaState(SagaState.COMPENSATING);
         sagaRepository.save(saga);
 
-        String failureReason = "KYC rejected: " + reason;
+        String failureReason = SagaConstants.KYC_REJECTED_PREFIX + reason;
         performCompensation(accountId, failureReason);
 
         saga.setSagaState(SagaState.FAILED);
         sagaRepository.save(saga);
 
-        publishSagaFailedKafkaEvent(saga, accountId, failureReason, "COMPLETED");
+        publishSagaFailedKafkaEvent(saga, accountId, failureReason, KafkaEventConstants.COMPLETED);
     }
 
     /** Triggers compensation for a fraud detection result by closing the account and failing the saga. */
@@ -227,13 +228,13 @@ public class AccountOpeningSaga {
         saga.setSagaState(SagaState.COMPENSATING);
         sagaRepository.save(saga);
 
-        String failureReason = "Fraud detected with score: " + fraudScore;
+        String failureReason = SagaConstants.FRAUD_DETECTED_PREFIX + fraudScore;
         performCompensation(accountId, failureReason);
 
         saga.setSagaState(SagaState.FAILED);
         sagaRepository.save(saga);
 
-        publishSagaFailedKafkaEvent(saga, accountId, failureReason, "COMPLETED");
+        publishSagaFailedKafkaEvent(saga, accountId, failureReason, KafkaEventConstants.COMPLETED);
     }
 
     /** Closes the account as a compensating transaction and publishes a compensation event. */
@@ -253,9 +254,9 @@ public class AccountOpeningSaga {
     private void publishAccountActivationNotification(String accountId) {
         try {
             Map<String, Object> event = new HashMap<>();
-            event.put("accountId", accountId);
-            event.put("eventType", "ACCOUNT_ACTIVATED");
-            event.put("timestamp", java.time.LocalDateTime.now().toString());
+            event.put(KafkaEventConstants.ACCOUNT_ID_FIELD, accountId);
+            event.put(KafkaEventConstants.EVENT_TYPE_FIELD, KafkaEventConstants.ACCOUNT_ACTIVATED);
+            event.put(KafkaEventConstants.TIMESTAMP_FIELD, java.time.LocalDateTime.now().toString());
             eventPublisher.publish(KafkaTopics.NOTIFICATION_ACCOUNT, accountId, event);
         } catch (Exception e) {
             log.error("Failed to publish account activation notification for account: {}", accountId, e);
@@ -266,10 +267,10 @@ public class AccountOpeningSaga {
     private void publishCompensationEvent(String accountId, String reason) {
         try {
             Map<String, Object> event = new HashMap<>();
-            event.put("accountId", accountId);
-            event.put("eventType", "ACCOUNT_OPENING_CANCELLED");
-            event.put("reason", reason);
-            event.put("timestamp", java.time.LocalDateTime.now().toString());
+            event.put(KafkaEventConstants.ACCOUNT_ID_FIELD, accountId);
+            event.put(KafkaEventConstants.EVENT_TYPE_FIELD, KafkaEventConstants.ACCOUNT_OPENING_CANCELLED);
+            event.put(KafkaEventConstants.REASON_FIELD, reason);
+            event.put(KafkaEventConstants.TIMESTAMP_FIELD, java.time.LocalDateTime.now().toString());
             eventPublisher.publish(KafkaTopics.ACCOUNT_COMPENSATION, accountId, event);
         } catch (Exception e) {
             log.error("Failed to publish compensation event for account: {}", accountId, e);
@@ -279,21 +280,22 @@ public class AccountOpeningSaga {
     /** Guards against invalid saga state transitions and throws if the saga is already in a terminal state. */
     private void validateSagaTransition(AccountSaga saga, SagaState expected, SagaState next) {
         if (saga.getSagaState() == SagaState.COMPLETED || saga.getSagaState() == SagaState.FAILED) {
-            throw new SagaException("Saga is already in terminal state: " + saga.getSagaState());
+            throw new SagaException(SagaConstants.TERMINAL_STATE_PREFIX + saga.getSagaState());
         }
         if (saga.getSagaState() != expected) {
             log.warn("Unexpected saga state: {} for account: {}. Expected: {}",
                 saga.getSagaState(), saga.getAccountId(), expected);
-            throw new SagaException("Invalid saga transition from " + saga.getSagaState()
-                    + " for account " + saga.getAccountId() + "; expected " + expected);
+            throw new SagaException(SagaConstants.INVALID_TRANSITION_PREFIX + saga.getSagaState()
+                    + SagaConstants.INVALID_TRANSITION_ACCOUNT_PREFIX + saga.getAccountId()
+                    + SagaConstants.INVALID_TRANSITION_EXPECTED_PREFIX + expected);
         }
         if (saga.getDeadlineAt() != null && saga.getDeadlineAt().isBefore(LocalDateTime.now())) {
-            throw new SagaException("Saga deadline exceeded: " + saga.getSagaId());
+            throw new SagaException(SagaConstants.DEADLINE_EXCEEDED_WITH_ID_PREFIX + saga.getSagaId());
         }
     }
 
     /** Recovers sagas that missed KYC or fraud deadlines and moves them to compensation. */
-    @Scheduled(fixedDelayString = "${saga.recovery-delay-ms:60000}")
+    @Scheduled(fixedDelayString = "${saga.recovery-delay-ms}")
     @Transactional
     public void recoverExpiredSagas() {
         List<AccountSaga> expired = sagaRepository.findExpired(
@@ -302,16 +304,16 @@ public class AccountOpeningSaga {
                 LocalDateTime.now());
         for (AccountSaga saga : expired) {
             if (saga.getRetryCount() == null) {
-                saga.setRetryCount(0);
+                saga.setRetryCount(SagaConstants.INITIAL_RETRY_COUNT);
             }
             saga.setRetryCount(saga.getRetryCount() + 1);
-            saga.setLastError("Saga deadline exceeded");
-            if (saga.getRetryCount() >= 5) {
+            saga.setLastError(SagaConstants.DEADLINE_EXCEEDED);
+            if (saga.getRetryCount() >= SagaConstants.MAX_RECOVERY_ATTEMPTS) {
                 saga.setSagaState(SagaState.COMPENSATING);
-                performCompensation(saga.getAccountId(), "Saga deadline exceeded");
+                performCompensation(saga.getAccountId(), SagaConstants.DEADLINE_EXCEEDED);
                 saga.setSagaState(SagaState.FAILED);
             }
-            saga.setDeadlineAt(LocalDateTime.now().plusMinutes(30));
+            saga.setDeadlineAt(LocalDateTime.now().plusMinutes(SagaConstants.SAGA_DEADLINE_MINUTES));
             sagaRepository.save(saga);
         }
     }
@@ -322,11 +324,11 @@ public class AccountOpeningSaga {
         try {
             Account account = accountRepository.findByAccountId(accountId).orElse(null);
             String customerId = account != null && account.getCustomer() != null
-                ? account.getCustomer().getCustomerId() : "UNKNOWN";
+                ? account.getCustomer().getCustomerId() : KafkaEventConstants.UNKNOWN;
 
             SagaAccountOpeningFailedEvent failedEvent = new SagaAccountOpeningFailedEvent(
                 UUID.randomUUID().toString(),
-                "SAGA_ACCOUNT_OPENING_FAILED",
+                KafkaEventConstants.SAGA_ACCOUNT_OPENING_FAILED,
                 saga.getSagaId(),
                 accountId,
                 customerId,
@@ -335,7 +337,7 @@ public class AccountOpeningSaga {
                 compensationStatus,
                 Instant.now(),
                 UUID.randomUUID().toString(),
-                1
+                SagaConstants.EVENT_VERSION
             );
             kafkaEventPublisher.publishSagaFailedEvent(failedEvent);
         } catch (Exception e) {

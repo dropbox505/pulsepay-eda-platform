@@ -18,6 +18,10 @@ public final class UserApiPaths {
     public static final String LOGOUT = "/logout";
     public static final String LOGOUT_ALL = "/logout-all";
     public static final String WELCOME = "/welcome";
+    public static final String DLT = "/dlt";
+    public static final String DLT_BY_ID = "/dlt/{id}";
+    public static final String DLT_RETRY = "/dlt/{id}/retry";
+    public static final String DLT_RESOLVE = "/dlt/{id}/resolve";
 
     public static final String ACTUATOR_HEALTH = "/actuator/health";
     public static final String ACTUATOR_INFO = "/actuator/info";

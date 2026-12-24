@@ -27,7 +27,7 @@ public class BalanceOperation {
     private String operationKey;
 
     @Column(name = "account_id", nullable = false)
-    private UUID accountId;
+    private String accountId;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "operation_type", nullable = false, length = 10)

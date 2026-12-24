@@ -1,5 +1,6 @@
 package com.pulsepay.account.security;
 
+import com.pulsepay.account.constants.SecurityConstants;
 import io.jsonwebtoken.*;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
@@ -36,9 +37,9 @@ public class JwtTokenProvider {
 
         return Jwts.builder()
             .subject(customerId)
-            .claim("roles", roles)
-            .claim("customerId", customerId)
-            .claim("type", "ACCESS")
+            .claim(SecurityConstants.JWT_ROLES_CLAIM, roles)
+            .claim(SecurityConstants.JWT_CUSTOMER_ID_CLAIM, customerId)
+            .claim(SecurityConstants.JWT_TYPE_CLAIM, SecurityConstants.ACCESS_TOKEN_TYPE)
             .issuedAt(now)
             .expiration(expiryDate)
             .signWith(getSigningKey(), Jwts.SIG.HS256)
@@ -55,8 +56,8 @@ public class JwtTokenProvider {
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();
-            Object type = claims.get("type");
-            if (type != null && !"ACCESS".equals(type)) {
+            Object type = claims.get(SecurityConstants.JWT_TYPE_CLAIM);
+            if (type != null && !SecurityConstants.ACCESS_TOKEN_TYPE.equals(type)) {
                 log.warn("JWT token type is not ACCESS");
                 return false;
             }
@@ -87,7 +88,7 @@ public class JwtTokenProvider {
      */
     public List<String> extractRoles(String token) {
         Claims claims = extractAllClaims(token);
-        Object rolesClaim = claims.get("roles");
+        Object rolesClaim = claims.get(SecurityConstants.JWT_ROLES_CLAIM);
         if (!(rolesClaim instanceof List<?> roles)) {
             return List.of();
         }

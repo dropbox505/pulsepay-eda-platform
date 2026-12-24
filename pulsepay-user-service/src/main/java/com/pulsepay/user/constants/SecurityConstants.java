@@ -10,6 +10,7 @@ public final class SecurityConstants {
     public static final String ACCESS_TOKEN_TYPE = "ACCESS";
     public static final String CUSTOMER_ROLE = "ROLE_CUSTOMER";
     public static final String USER_ROLE = "ROLE_USER";
+    public static final String ADMIN_ROLE = "ROLE_ADMIN";
     public static final String OPENAPI_BEARER_SCHEME = "bearerAuth";
     public static final String OPENAPI_BEARER_SCHEME_TYPE = "bearer";
     public static final String JWT_TOKEN_FORMAT = "JWT";

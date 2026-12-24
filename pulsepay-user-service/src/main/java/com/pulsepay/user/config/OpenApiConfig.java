@@ -21,7 +21,6 @@ import java.util.List;
  */
 @Configuration
 public class OpenApiConfig {
-
     @Bean
     public OpenAPI userServiceOpenApi() {
         return new OpenAPI()

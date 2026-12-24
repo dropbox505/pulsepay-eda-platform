@@ -1,5 +1,7 @@
 package com.pulsepay.account.service;
 
+import com.pulsepay.account.constants.KafkaEventConstants;
+import com.pulsepay.account.constants.AccountConstants;
 import com.pulsepay.account.entity.OutboxEvent;
 import com.pulsepay.account.entity.OutboxStatus;
 import com.pulsepay.account.events.AccountOpenedEvent;
@@ -26,7 +28,6 @@ import java.util.List;
 @Slf4j
 public class OutboxPublisherService {
 
-    private static final int MAX_RETRY_COUNT = 3;
 
     private final OutboxRepository outboxRepository;
     private final EventPublisher eventPublisher;
@@ -36,7 +37,8 @@ public class OutboxPublisherService {
     @Scheduled(fixedDelay = 5000)
     @Transactional
     public void publishPendingEvents() {
-        List<OutboxEvent> pendingEvents = outboxRepository.findPendingEventsForUpdate(MAX_RETRY_COUNT);
+        List<OutboxEvent> pendingEvents =
+                outboxRepository.findPendingEventsForUpdate(AccountConstants.OUTBOX_MAX_RETRY_COUNT);
 
         if (pendingEvents.isEmpty()) {
             return;
@@ -76,7 +78,7 @@ public class OutboxPublisherService {
 
             outboxRepository.incrementRetryCount(outboxEvent.getId());
 
-            if (outboxEvent.getRetryCount() + 1 >= MAX_RETRY_COUNT) {
+            if (outboxEvent.getRetryCount() + 1 >= AccountConstants.OUTBOX_MAX_RETRY_COUNT) {
                 log.error("Max retries exceeded for outbox event: {}. Marking as FAILED.",
                     outboxEvent.getId());
                 outboxRepository.updateStatus(outboxEvent.getId(), OutboxStatus.FAILED);
@@ -90,7 +92,7 @@ public class OutboxPublisherService {
         String payload = outboxEvent.getPayload();
 
         switch (eventType) {
-            case "ACCOUNT_OPENED" -> {
+            case KafkaEventConstants.ACCOUNT_OPENED -> {
                 AccountOpenedEvent event = objectMapper.readValue(payload, AccountOpenedEvent.class);
                 eventPublisher.publishAccountOpenedEvent(event);
             }
@@ -105,6 +107,7 @@ public class OutboxPublisherService {
     /** Derives a Kafka topic name from the event type string using a consistent naming convention. */
     private String deriveTopicFromEventType(String eventType) {
         // Convert ACCOUNT_OPENED -> pulsepay.account.opened
-        return "pulsepay.account." + eventType.toLowerCase().replace("account_", "").replace("_", ".");
+        return KafkaEventConstants.PULSEPAY_ACCOUNT_TOPIC_PREFIX
+                + eventType.toLowerCase().replace("account_", "").replace("_", ".");
     }
 }

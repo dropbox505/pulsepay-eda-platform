@@ -6,6 +6,8 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 import com.pulsepay.account.entity.AccountType;
+import com.pulsepay.account.constants.AccountConstants;
+import com.pulsepay.account.constants.ValidationConstants;
 
 /**
  * Data Transfer Object carrying the validated customer and account details required to open a new bank account.
@@ -15,49 +17,53 @@ import com.pulsepay.account.entity.AccountType;
  */
 public record OpenAccountRequest(
 
-    @NotBlank(message = "Customer ID is required")
+    @NotBlank(message = ValidationConstants.CUSTOMER_ID_REQUIRED)
     String customerId,
 
-    @NotBlank(message = "First name is required")
-    @Size(max = 100, message = "First name must not exceed 100 characters")
+    @NotBlank(message = ValidationConstants.FIRST_NAME_REQUIRED)
+    @Size(max = ValidationConstants.NAME_MAX_LENGTH, message = ValidationConstants.FIRST_NAME_MAX_LENGTH)
     String firstName,
 
-    @NotBlank(message = "Last name is required")
-    @Size(max = 100, message = "Last name must not exceed 100 characters")
+    @NotBlank(message = ValidationConstants.LAST_NAME_REQUIRED)
+    @Size(max = ValidationConstants.NAME_MAX_LENGTH, message = ValidationConstants.LAST_NAME_MAX_LENGTH)
     String lastName,
 
-    @NotBlank(message = "Email is required")
-    @Email(message = "Email must be a valid email address")
+    @NotBlank(message = ValidationConstants.EMAIL_REQUIRED)
+    @Email(message = ValidationConstants.INVALID_EMAIL)
     String email,
 
-    @Pattern(regexp = "^[+]?[0-9]{7,15}$", message = "Phone number must be valid (7-15 digits, optional + prefix)")
+    @Pattern(regexp = ValidationConstants.PHONE_PATTERN, message = ValidationConstants.INVALID_PHONE)
     String phone,
 
-    @Past(message = "Date of birth must be in the past")
+    @Past(message = ValidationConstants.DATE_OF_BIRTH_PAST)
     LocalDate dateOfBirth,
 
-    @NotBlank(message = "National ID is required")
-    @Size(max = 50, message = "National ID must not exceed 50 characters")
+    @NotBlank(message = ValidationConstants.NATIONAL_ID_REQUIRED)
+    @Size(max = ValidationConstants.NATIONAL_ID_MAX_LENGTH,
+            message = ValidationConstants.NATIONAL_ID_MAX_LENGTH_MESSAGE)
     String nationalId,
 
-    @Size(max = 500, message = "Address must not exceed 500 characters")
+    @Size(max = ValidationConstants.ADDRESS_MAX_LENGTH,
+            message = ValidationConstants.ADDRESS_MAX_LENGTH_MESSAGE)
     String address,
 
-    @NotNull(message = "Account type is required")
+    @NotNull(message = ValidationConstants.ACCOUNT_TYPE_REQUIRED)
     AccountType accountType,
 
-    @NotNull(message = "Initial deposit is required")
-    @Positive(message = "Initial deposit must be positive")
-    @DecimalMin(value = "100.00", message = "Minimum initial deposit is 100.00")
+    @NotNull(message = ValidationConstants.INITIAL_DEPOSIT_REQUIRED)
+    @Positive(message = ValidationConstants.INITIAL_DEPOSIT_POSITIVE)
+    @DecimalMin(value = ValidationConstants.MIN_INITIAL_DEPOSIT,
+            message = ValidationConstants.INITIAL_DEPOSIT_MINIMUM)
     BigDecimal initialDeposit,
 
-    @Size(max = 3, message = "Currency must be a 3-character ISO currency code")
+    @Size(max = ValidationConstants.CURRENCY_LENGTH,
+            message = ValidationConstants.CURRENCY_LENGTH_MESSAGE)
     String currency
 ) {
     /** Applies default currency of USD when none is provided in the request. */
     public OpenAccountRequest {
         if (currency == null || currency.isBlank()) {
-            currency = "USD";
+            currency = AccountConstants.DEFAULT_CURRENCY;
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.pulsepay.account.entity;
 
+import com.pulsepay.account.constants.AccountConstants;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
@@ -59,7 +60,7 @@ public class Account {
 
     @Column(name = "currency", nullable = false, length = 3)
     @Builder.Default
-    private String currency = "USD";
+    private String currency = AccountConstants.DEFAULT_CURRENCY;
 
     @Column(name = "interest_rate", precision = 5, scale = 4)
     private BigDecimal interestRate;

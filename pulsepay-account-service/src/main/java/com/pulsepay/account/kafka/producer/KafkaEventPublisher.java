@@ -1,5 +1,6 @@
 package com.pulsepay.account.kafka.producer;
 
+import com.pulsepay.account.constants.KafkaEventConstants;
 import com.pulsepay.account.events.AccountClosedEvent;
 import com.pulsepay.account.events.AccountOpenedEvent;
 import com.pulsepay.account.events.AccountStatusChangedEvent;
@@ -8,7 +9,8 @@ import com.pulsepay.account.events.CustomerLoginEvent;
 import com.pulsepay.account.events.SagaAccountOpeningCompletedEvent;
 import com.pulsepay.account.events.SagaAccountOpeningFailedEvent;
 import com.pulsepay.account.interfaces.EventPublisher;
-import com.pulsepay.account.kafka.config.KafkaTopics;
+import com.pulsepay.account.constants.ApiMessages;
+import com.pulsepay.events.config.KafkaTopics;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -65,7 +67,7 @@ public class KafkaEventPublisher implements EventPublisher {
                     result.getRecordMetadata().offset());
         } catch (Exception ex) {
             log.error("Failed to publish AccountOpenedEvent for accountId: {}", event.getAccountId(), ex);
-            throw new RuntimeException("Failed to publish AccountOpenedEvent", ex);
+            throw new RuntimeException(ApiMessages.ACCOUNT_OPENED_EVENT_PUBLISH_FAILED, ex);
         }
     }
 
@@ -90,7 +92,7 @@ public class KafkaEventPublisher implements EventPublisher {
         } catch (Exception e) {
             log.error("Error publishing event to topic: {} with key: {}", topic, key, e);
             publishToDlt(topic, key, payload, e);
-            throw new RuntimeException("Failed to publish event to Kafka", e);
+            throw new RuntimeException(ApiMessages.EVENT_PUBLISH_FAILED, e);
         }
     }
 
@@ -251,6 +253,7 @@ public class KafkaEventPublisher implements EventPublisher {
     }
 
     private String deriveTopicFromEventType(String eventType) {
-        return "banking." + eventType.toLowerCase().replace("_", ".");
+        return KafkaEventConstants.LEGACY_BANKING_TOPIC_PREFIX
+                + eventType.toLowerCase().replace("_", ".");
     }
 }

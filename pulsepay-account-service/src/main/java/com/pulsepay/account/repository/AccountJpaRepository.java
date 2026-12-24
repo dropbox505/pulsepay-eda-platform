@@ -18,8 +18,8 @@ import java.util.UUID;
 public interface AccountJpaRepository extends JpaRepository<Account, UUID> {
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select a from Account a where a.id = :id")
-    Optional<Account> findByIdForUpdate(@Param("id") UUID id);
+    @Query("select a from Account a where a.accountId = :accountId")
+    Optional<Account> findByIdForUpdate(@Param("accountId") String accountId);
 
     Optional<Account> findByAccountId(String accountId);
 

@@ -1,5 +1,7 @@
 package com.pulsepay.account.config;
 
+import com.pulsepay.account.constants.OpenApiConstants;
+import com.pulsepay.account.constants.SecurityConstants;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.ExternalDocumentation;
 import io.swagger.v3.oas.models.OpenAPI;
@@ -23,8 +25,6 @@ import java.util.List;
 @Configuration
 public class OpenApiConfig {
 
-    private static final String SECURITY_SCHEME_NAME = "bearerAuth";
-
     /** Creates the OpenAPI specification bean with API info, servers, and security requirements. */
     @Bean
     public OpenAPI openAPI() {
@@ -33,67 +33,53 @@ public class OpenApiConfig {
             .externalDocs(externalDocumentation())
             .servers(servers())
             .components(components())
-            .addSecurityItem(new SecurityRequirement().addList(SECURITY_SCHEME_NAME));
+            .addSecurityItem(new SecurityRequirement()
+                    .addList(SecurityConstants.OPENAPI_BEARER_SCHEME));
     }
 
     /** Builds API metadata including title, version, description, contact, and license details. */
     private Info apiInfo() {
         return new Info()
-            .title("Account Service API")
-            .version("1.0.0")
-            .description("""
-                Core Account Service for the EDA PulsePay.
-
-                Features:
-                - Account opening with Saga pattern orchestration
-                - OTP-based authentication with JWT
-                - KYC and Fraud check integration
-                - Outbox Pattern for guaranteed event delivery
-                - CQRS with read/write separation
-                - Redis caching for performance
-                """)
+            .title(OpenApiConstants.TITLE)
+            .version(OpenApiConstants.VERSION)
+            .description(OpenApiConstants.DESCRIPTION)
             .contact(new Contact()
-                .name("PulsePay Team")
-                .email("banking-platform@example.com"))
+                .name(OpenApiConstants.CONTACT_TEAM)
+                .email(OpenApiConstants.CONTACT_EMAIL))
             .license(new License()
-                .name("Private - Internal Use Only")
-                .url("https://internal.banking.example.com"));
+                .name(OpenApiConstants.LICENSE_NAME)
+                .url(OpenApiConstants.LICENSE_URL));
     }
 
     /** Returns a link to the external architecture wiki documentation. */
     private ExternalDocumentation externalDocumentation() {
         return new ExternalDocumentation()
-            .description("EDA PulsePay Architecture Wiki")
-            .url("https://wiki.internal.banking.example.com/account-service");
+            .description(OpenApiConstants.EXTERNAL_DOCUMENTATION_DESCRIPTION)
+            .url(OpenApiConstants.EXTERNAL_DOCUMENTATION_URL);
     }
 
     /** Provides the list of server base URLs for local, staging, and production environments. */
     private List<Server> servers() {
         return List.of(
-            new Server().url("http://localhost:8081").description("Local Development"),
-            new Server().url("https://api-staging.banking.example.com").description("Staging"),
-            new Server().url("https://api.banking.example.com").description("Production")
+            new Server().url(OpenApiConstants.LOCAL_SERVER_URL)
+                    .description(OpenApiConstants.LOCAL_SERVER_DESCRIPTION),
+            new Server().url(OpenApiConstants.STAGING_SERVER_URL)
+                    .description(OpenApiConstants.STAGING_SERVER_DESCRIPTION),
+            new Server().url(OpenApiConstants.PRODUCTION_SERVER_URL)
+                    .description(OpenApiConstants.PRODUCTION_SERVER_DESCRIPTION)
         );
     }
 
     /** Registers the JWT Bearer authentication security scheme in the OpenAPI components section. */
     private Components components() {
         return new Components()
-            .addSecuritySchemes(SECURITY_SCHEME_NAME,
+            .addSecuritySchemes(SecurityConstants.OPENAPI_BEARER_SCHEME,
                 new SecurityScheme()
-                    .name(SECURITY_SCHEME_NAME)
+                    .name(SecurityConstants.OPENAPI_BEARER_SCHEME)
                     .type(SecurityScheme.Type.HTTP)
-                    .scheme("bearer")
-                    .bearerFormat("JWT")
-                    .description("""
-                        JWT Bearer token authentication.
-
-                        Flow:
-                        1. Register customer via POST /api/v1/auth/register
-                        2. Send OTP via POST /api/v1/auth/send-otp
-                        3. Login via POST /api/v1/auth/login to receive JWT token
-                        4. Use the token as: Authorization: Bearer <token>
-                        """)
+                    .scheme(SecurityConstants.OPENAPI_BEARER_SCHEME_TYPE)
+                    .bearerFormat(SecurityConstants.JWT_TOKEN_FORMAT)
+                    .description(OpenApiConstants.JWT_AUTH_DESCRIPTION)
             );
     }
 }

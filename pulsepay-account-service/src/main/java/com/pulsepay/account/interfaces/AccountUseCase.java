@@ -33,8 +33,8 @@ public interface AccountUseCase {
     BigDecimal getAccountBalance(String accountId);
 
     /** Atomically debits an account using an idempotency key. */
-    void debitAccount(UUID accountId, UUID operationKey, BalanceUpdateRequest request);
+    void debitAccount(String accountId, UUID operationKey, BalanceUpdateRequest request);
 
     /** Atomically credits an account using an idempotency key. */
-    void creditAccount(UUID accountId, UUID operationKey, BalanceUpdateRequest request);
+    void creditAccount(String accountId, UUID operationKey, BalanceUpdateRequest request);
 }

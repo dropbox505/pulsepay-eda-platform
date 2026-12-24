@@ -1,6 +1,7 @@
 package com.pulsepay.account.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.pulsepay.account.config.AppConfig;
 import com.pulsepay.account.controller.AccountController;
 import com.pulsepay.account.dto.AccountResponse;
 import com.pulsepay.account.dto.OpenAccountRequest;
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
@@ -33,6 +35,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(AccountController.class)
+@Import(AppConfig.class)
 @DisplayName("AccountController Web Layer Tests")
 class AccountControllerTest {
 

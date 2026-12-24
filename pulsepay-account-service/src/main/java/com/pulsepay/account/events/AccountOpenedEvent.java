@@ -10,6 +10,7 @@ import java.time.LocalDateTime;
 
 import com.pulsepay.account.entity.AccountStatus;
 import com.pulsepay.account.entity.AccountType;
+import com.pulsepay.account.constants.KafkaEventConstants;
 
 /**
  * Domain event published via the Outbox Pattern when a new bank account is successfully created.
@@ -38,7 +39,7 @@ public class AccountOpenedEvent {
     private LocalDateTime occurredAt;
 
     @Builder.Default
-    private String eventType = "ACCOUNT_OPENED";
+    private String eventType = KafkaEventConstants.ACCOUNT_OPENED;
 
     @Builder.Default
     private String version = "1.0";

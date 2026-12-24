@@ -1,5 +1,6 @@
 package com.pulsepay.account.exception;
 
+import com.pulsepay.account.constants.ApiMessages;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
@@ -62,7 +63,7 @@ public class GlobalExceptionHandler {
             DataIntegrityViolationException ex, HttpServletRequest request) {
         log.warn("Database integrity violation while processing {}: {}", request.getRequestURI(), ex.getMessage());
         return buildError(HttpStatus.CONFLICT,
-            "A customer or account value already exists.",
+            ApiMessages.DATA_INTEGRITY_VIOLATION,
             request.getRequestURI());
     }
 
@@ -89,7 +90,7 @@ public class GlobalExceptionHandler {
             fieldErrors.put(fieldName, errorMessage);
         });
 
-        String message = "Validation failed: " + fieldErrors.entrySet().stream()
+        String message = ApiMessages.VALIDATION_FAILED_PREFIX + fieldErrors.entrySet().stream()
             .map(e -> e.getKey() + " - " + e.getValue())
             .collect(Collectors.joining("; "));
 
@@ -116,7 +117,7 @@ public class GlobalExceptionHandler {
                 (existing, replacement) -> existing
             ));
 
-        String message = "Constraint violation: " + violations.entrySet().stream()
+        String message = ApiMessages.CONSTRAINT_VIOLATION_PREFIX + violations.entrySet().stream()
             .map(e -> e.getKey() + " - " + e.getValue())
             .collect(Collectors.joining("; "));
 
@@ -131,7 +132,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiError> handleAccessDenied(
             AccessDeniedException ex, HttpServletRequest request) {
         log.warn("Access denied to: {}", request.getRequestURI());
-        return buildError(HttpStatus.FORBIDDEN, "Access denied: insufficient permissions", request.getRequestURI());
+        return buildError(HttpStatus.FORBIDDEN, ApiMessages.ACCESS_DENIED, request.getRequestURI());
     }
 
     // === 500 Internal Server Error ===
@@ -142,7 +143,7 @@ public class GlobalExceptionHandler {
             Exception ex, HttpServletRequest request) {
         log.error("Unexpected error processing request to: {}", request.getRequestURI(), ex);
         return buildError(HttpStatus.INTERNAL_SERVER_ERROR,
-            "An unexpected error occurred. Please try again later.",
+            ApiMessages.UNEXPECTED_ERROR,
             request.getRequestURI());
     }
 
