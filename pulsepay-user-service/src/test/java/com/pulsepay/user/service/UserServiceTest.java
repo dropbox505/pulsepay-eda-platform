@@ -1,5 +1,6 @@
 package com.pulsepay.user.service;
 
+import com.pulsepay.user.dto.request.ChangePasswordRequest;
 import com.pulsepay.user.dto.request.RegisterRequest;
 import com.pulsepay.user.dto.request.UpdateProfileRequest;
 import com.pulsepay.user.dto.response.UserProfileResponse;
@@ -7,6 +8,7 @@ import com.pulsepay.user.entity.User;
 import com.pulsepay.user.enums.UserStatus;
 import com.pulsepay.user.exception.UserAlreadyExistsException;
 import com.pulsepay.user.exception.UserNotFoundException;
+import com.pulsepay.user.exception.OtpException;
 import com.pulsepay.user.repository.UserRepository;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -21,7 +23,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -34,6 +35,7 @@ class UserServiceTest {
     @Mock private UserRepository userRepository;
     @Mock private PasswordEncoder passwordEncoder;
     @Mock private KafkaNotificationService kafkaNotificationService;
+    @Mock private RefreshTokenService refreshTokenService;
 
     @InjectMocks
     private UserService userService;
@@ -78,7 +80,7 @@ class UserServiceTest {
         when(userRepository.existsByPhoneNumber("+919876543210")).thenReturn(false);
         when(passwordEncoder.encode("P@ssw0rd1")).thenReturn("$2a$12$hashed-password");
         when(userRepository.save(any(User.class))).thenReturn(persistedUser);
-        doReturn(CompletableFuture.completedFuture(null)).when(kafkaNotificationService).publishUserRegistered(any());
+        doNothing().when(kafkaNotificationService).publishUserRegistered(any());
 
         User result = userService.register(req);
 
@@ -122,7 +124,7 @@ class UserServiceTest {
         when(userRepository.existsByPhoneNumber("+919876543210")).thenReturn(false);
         when(passwordEncoder.encode(anyString())).thenReturn("hashed");
         when(userRepository.save(any(User.class))).thenReturn(persistedUser);
-        doReturn(CompletableFuture.completedFuture(null)).when(kafkaNotificationService).publishUserRegistered(any());
+        doNothing().when(kafkaNotificationService).publishUserRegistered(any());
 
         userService.register(req);
 
@@ -183,6 +185,10 @@ class UserServiceTest {
         assertNotNull(result);
         assertEquals("Jane", result.firstName());
         assertEquals("Smith", result.lastName());
+        verify(kafkaNotificationService).publishUserUpdated(argThat(event ->
+                event.userId().equals(user.getId())
+                        && event.eventType().equals("USER_UPDATED")
+                        && event.eventVersion() == 1));
     }
 
     @Test
@@ -228,6 +234,61 @@ class UserServiceTest {
         userService.findByEmail("JOHN.DOE@EXAMPLE.COM");
 
         verify(userRepository).findByEmail("john.doe@example.com");
+    }
+
+    @Test
+    @DisplayName("markEmailVerified: changes email verification without changing phone verification")
+    void markEmailVerified_preservesPhoneVerificationState() {
+        User user = savedUser();
+        user.setPhoneVerified(true);
+        when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
+        when(userRepository.save(any(User.class))).thenReturn(user);
+
+        userService.markEmailVerified(user.getId(), user.getEmail());
+
+        assertTrue(user.isEmailVerified());
+        assertTrue(user.isPhoneVerified());
+        verify(userRepository).save(user);
+    }
+
+    @Test
+    @DisplayName("markEmailVerified: address mismatch rejects verification")
+    void markEmailVerified_addressChanged_rejectsVerification() {
+        User user = savedUser();
+        when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
+
+        assertThrows(OtpException.class,
+                () -> userService.markEmailVerified(user.getId(), "changed@example.com"));
+        assertFalse(user.isEmailVerified());
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("changePassword: revokes refresh sessions after changing the password")
+    void changePassword_revokesRefreshSessions() {
+        User user = savedUser();
+        ChangePasswordRequest req = new ChangePasswordRequest(
+                "CurrentP@ss1", "NewP@ssw0rd1", "NewP@ssw0rd1");
+        when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches(req.currentPassword(), user.getPasswordHash())).thenReturn(true);
+        when(passwordEncoder.encode(req.newPassword())).thenReturn("new-password-hash");
+
+        userService.changePassword(user.getId(), req);
+
+        verify(userRepository).save(user);
+        verify(refreshTokenService).revokeAllByUser(user);
+    }
+
+    @Test
+    @DisplayName("changing a user's email resets its email verification state")
+    void setEmail_changedAddressResetsEmailVerification() {
+        User user = savedUser();
+        user.setEmailVerified(true);
+
+        user.setEmail("new@example.com");
+
+        assertFalse(user.isEmailVerified());
+        assertFalse(user.isPhoneVerified());
     }
 
     // ─── findByPhoneNumber ───────────────────────────────────────────────────

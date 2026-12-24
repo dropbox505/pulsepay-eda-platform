@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.kafka.clients.admin.AdminClientConfig;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.common.errors.SerializationException;
@@ -65,9 +64,6 @@ public class KafkaConsumerConfig {
 
     @Value("${spring.kafka.properties.sasl.jaas.config:}")
     private String saslJaasConfigFallback;
-
-    @Value("${spring.kafka.admin.fail-fast:false}")
-    private boolean adminFailFast;
 
     @Value("${spring.kafka.producer.max-block-ms:30000}")
     private int producerMaxBlockMs;
@@ -157,24 +153,6 @@ public class KafkaConsumerConfig {
     }
 
     // =========================================================================
-    // Admin
-    // =========================================================================
-
-    /** Creates a KafkaAdmin client used for topic introspection and administrative operations. */
-    @Bean
-    public KafkaAdmin kafkaAdmin() {
-        Map<String, Object> props = new HashMap<>();
-        props.put(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
-        props.put(AdminClientConfig.CLIENT_ID_CONFIG, applicationName + "-admin");
-        props.put(AdminClientConfig.REQUEST_TIMEOUT_MS_CONFIG, 30000);
-        props.put(AdminClientConfig.RETRIES_CONFIG, 5);
-        props.putAll(buildSecurityProps());
-        KafkaAdmin admin = new KafkaAdmin(props);
-        admin.setFatalIfBrokerNotAvailable(adminFailFast);
-        return admin;
-    }
-
-    // =========================================================================
     // Listener container factory
     // =========================================================================
 
@@ -191,7 +169,7 @@ public class KafkaConsumerConfig {
         DeadLetterPublishingRecoverer recoverer = new DeadLetterPublishingRecoverer(kafkaTemplate,
                 (record, ex) -> {
                     log.error("[Kafka] DLT publish — topic={}, error={}", record.topic(), ex.getMessage());
-                    return new org.apache.kafka.common.TopicPartition(record.topic() + ".DLT", -1);
+                    return new org.apache.kafka.common.TopicPartition(record.topic() + ".DLT", 0);
                 });
 
         DefaultErrorHandler errorHandler = new DefaultErrorHandler(recoverer, backOff);

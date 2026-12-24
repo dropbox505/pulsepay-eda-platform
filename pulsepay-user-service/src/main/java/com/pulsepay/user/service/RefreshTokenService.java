@@ -1,5 +1,7 @@
 package com.pulsepay.user.service;
 
+import com.pulsepay.user.constants.ApiMessages;
+import com.pulsepay.user.constants.CleanupScheduleConstants;
 import com.pulsepay.user.entity.RefreshToken;
 import com.pulsepay.user.entity.User;
 import com.pulsepay.user.exception.InvalidTokenException;
@@ -32,9 +34,8 @@ public class RefreshTokenService {
 	@Value("${jwt.refresh-token.expiration}")
 	private long refreshTokenExpiration;
 
-	/** Revokes any existing refresh tokens for the user and creates a new one with the configured expiry. */
+	/** Creates an independent refresh token to support concurrent user sessions. */
 	public RefreshToken create(User user) {
-		refreshTokenRepository.revokeAllByUser(user);
 		return refreshTokenRepository.save(RefreshToken.builder().token(UUID.randomUUID().toString()).user(user)
 				.expiresAt(Instant.now().plusMillis(refreshTokenExpiration)).revoked(false).build());
 	}
@@ -43,11 +44,11 @@ public class RefreshTokenService {
 	@Transactional(readOnly = true)
 	public RefreshToken findAndValidate(String token) {
 		RefreshToken rt = refreshTokenRepository.findByToken(token)
-				.orElseThrow(() -> new InvalidTokenException("Refresh token not found"));
+				.orElseThrow(() -> new InvalidTokenException(ApiMessages.REFRESH_TOKEN_NOT_FOUND));
 		if (rt.isRevoked())
-			throw new InvalidTokenException("Refresh token has been revoked");
+			throw new InvalidTokenException(ApiMessages.REFRESH_TOKEN_REVOKED);
 		if (rt.isExpired())
-			throw new InvalidTokenException("Refresh token has expired. Please login again.");
+			throw new InvalidTokenException(ApiMessages.REFRESH_TOKEN_EXPIRED);
 		return rt;
 	}
 
@@ -67,7 +68,7 @@ public class RefreshTokenService {
 	}
 
 	/** Scheduled daily at 03:00 to delete all revoked and expired refresh tokens from the database. */
-	@Scheduled(cron = "0 0 3 * * *")
+	@Scheduled(cron = CleanupScheduleConstants.REFRESH_TOKEN_CLEANUP_CRON)
 	public void cleanup() {
 		refreshTokenRepository.deleteExpiredAndRevoked();
 		log.info("Cleaned up expired/revoked refresh tokens");

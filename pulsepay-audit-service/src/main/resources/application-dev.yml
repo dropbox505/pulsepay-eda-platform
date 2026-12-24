@@ -61,12 +61,22 @@ spring:
         spring.json.trusted.packages: "com.pulsepay.*"
         max.poll.interval.ms: 300000
         session.timeout.ms: 30000
+    topics:
+      user:
+        legacy-events: ${KAFKA_TOPIC_LEGACY_USER_EVENTS:user.events}
+        registered: ${KAFKA_TOPIC_USER_REGISTERED:pulsepay.user.registered}
+        updated: ${KAFKA_TOPIC_USER_UPDATED:pulsepay.user.updated}
+        login-success: ${KAFKA_TOPIC_USER_LOGIN_SUCCESS:pulsepay.user.login.success}
+        login-failed: ${KAFKA_TOPIC_USER_LOGIN_FAILED:pulsepay.user.login.failed}
+        suspicious-activity: ${KAFKA_TOPIC_USER_SUSPICIOUS_ACTIVITY:pulsepay.user.suspicious.activity}
+        logout: ${KAFKA_TOPIC_USER_LOGOUT:pulsepay.user.logout}
+        password-reset-requested: ${KAFKA_TOPIC_USER_PASSWORD_RESET_REQUESTED:pulsepay.user.password.reset.requested}
     properties:
       sasl.mechanism: ${KAFKA_SASL_MECHANISM:PLAIN}
       security.protocol: ${KAFKA_SECURITY_PROTOCOL:SASL_SSL}
     sasl:
-      username: ${KAFKA_API_KEY:TO6AB2CRKUMRSM72}
-      password: ${KAFKA_API_SECRET:cfltIMdtENGc0yKcSt6TEfS99Y8S4DbfepgqJN6867sgo+5Urb6/Q7UhvRtlx1Xw}
+      username: ${KAFKA_API_KEY}
+      password: ${KAFKA_API_SECRET}
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
@@ -77,13 +87,12 @@ spring:
       request-timeout-ms: 30000
       delivery-timeout-ms: 120000
       retries: 5
-    admin:
-      fail-fast: false
 
-eureka:
-  client:
-    service-url:
-      defaultZone: ${EUREKA_CLIENT_SVC_URL:http://eurekauser:eurekapass@localhost:8761/eureka/}
+# Temporarily disabled for standalone testing.
+# eureka:
+#   client:
+#     service-url:
+#       defaultZone: ${EUREKA_CLIENT_SVC_URL:http://eurekauser:eurekapass@localhost:8761/eureka/}
 
 
 resilience4j:

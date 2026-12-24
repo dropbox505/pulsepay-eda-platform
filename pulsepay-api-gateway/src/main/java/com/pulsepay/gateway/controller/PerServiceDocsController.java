@@ -3,7 +3,7 @@ package com.pulsepay.gateway.controller;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Qualifier;
+import com.pulsepay.gateway.config.DirectServiceUrls;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -40,25 +40,28 @@ public class PerServiceDocsController {
             "user",         "pulsepay-user-service"
     );
 
-    private final WebClient.Builder lbWebClientBuilder;
+    private final WebClient.Builder webClientBuilder;
+    private final DirectServiceUrls directServiceUrls;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
-    /** Constructs the controller with a load-balanced WebClient builder for fetching downstream service specs. */
-    public PerServiceDocsController(@Qualifier("lbWebClientBuilder") WebClient.Builder lbWebClientBuilder) {
-        this.lbWebClientBuilder = lbWebClientBuilder;
+    /** Constructs the controller with a direct WebClient builder for fetching downstream specs. */
+    public PerServiceDocsController(WebClient.Builder webClientBuilder, DirectServiceUrls directServiceUrls) {
+        this.webClientBuilder = webClientBuilder;
+        this.directServiceUrls = directServiceUrls;
     }
 
     /** Fetches and returns the OpenAPI spec for the specified service, rewriting server URLs to route through the gateway. */
     @GetMapping(value = "/v3/api-docs/{serviceId}", produces = MediaType.APPLICATION_JSON_VALUE)
     public Mono<ResponseEntity<String>> perServiceDocs(@PathVariable String serviceId) {
-        String eurekaId = SERVICE_MAP.get(serviceId);
-        if (eurekaId == null) {
+        String downstreamServiceId = SERVICE_MAP.get(serviceId);
+        if (downstreamServiceId == null) {
             return Mono.just(ResponseEntity.notFound().<String>build());
         }
 
-        return lbWebClientBuilder.build()
+        return webClientBuilder.build()
                 .get()
-                .uri("lb://" + eurekaId + "/v3/api-docs")
+                // Eureka URI disabled: .uri("lb://" + downstreamServiceId + "/v3/api-docs")
+                .uri(directServiceUrls.baseUrl(downstreamServiceId) + "/v3/api-docs")
                 .retrieve()
                 .bodyToMono(String.class)
                 .timeout(FETCH_TIMEOUT)
@@ -67,7 +70,7 @@ public class PerServiceDocsController {
                         .contentType(MediaType.APPLICATION_JSON)
                         .body(body))
                 .onErrorResume(ex -> {
-                    log.warn("API docs unavailable for {} ({}): {}", serviceId, eurekaId, ex.getMessage());
+                    log.warn("API docs unavailable for {} ({}): {}", serviceId, downstreamServiceId, ex.getMessage());
                     return Mono.just(ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).<String>build());
                 });
     }

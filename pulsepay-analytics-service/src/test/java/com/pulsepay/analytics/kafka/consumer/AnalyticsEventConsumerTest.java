@@ -28,6 +28,7 @@ import org.springframework.data.redis.core.ValueOperations;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -119,6 +120,56 @@ class AnalyticsEventConsumerTest {
         ArgumentCaptor<AccountAnalytics> captor = ArgumentCaptor.forClass(AccountAnalytics.class);
         verify(accountAnalyticsRepository, atLeastOnce()).save(captor.capture());
         assertThat(captor.getValue().getTotalAccountsOpened()).isEqualTo(1L);
+    }
+
+    @Test
+    void consumeUserEvents_login_success_updates_login_analytics() {
+        Map<String, Object> payload = Map.of(
+                "eventId", "EVT-USER-LOGIN-001",
+                "eventType", "USER_LOGIN_SUCCESS",
+                "eventVersion", 1,
+                "correlationId", "CORR-001");
+        AccountAnalytics existing = analyticsWithOpened(0L);
+        when(accountAnalyticsRepository.findByDate(any(LocalDate.class))).thenReturn(Optional.of(existing));
+
+        consumer.consumeUserEvents(mockRecord("pulsepay.user.login.success", payload));
+
+        ArgumentCaptor<AccountAnalytics> captor = ArgumentCaptor.forClass(AccountAnalytics.class);
+        verify(accountAnalyticsRepository).save(captor.capture());
+        assertThat(captor.getValue().getTotalLogins()).isEqualTo(1L);
+        assertThat(captor.getValue().getLoginSuccessRate()).isEqualTo(100.0);
+        verify(valueOps).set(eq("analytics:processed:EVT-USER-LOGIN-001"), eq("1"),
+                eq(24L), eq(java.util.concurrent.TimeUnit.HOURS));
+    }
+
+    @Test
+    void consumeUserEvents_duplicate_event_does_not_increment_counters() {
+        Map<String, Object> payload = Map.of(
+                "eventId", "EVT-USER-LOGIN-DUP",
+                "eventType", "USER_LOGIN_SUCCESS");
+        when(stringRedisTemplate.hasKey("analytics:processed:EVT-USER-LOGIN-DUP")).thenReturn(true);
+
+        consumer.consumeUserEvents(mockRecord("pulsepay.user.login.success", payload));
+
+        verify(accountAnalyticsRepository, never()).save(any());
+        verify(valueOps, never()).set(anyString(), anyString(), anyLong(), any());
+    }
+
+    @Test
+    void consumeUserEvents_persistence_failure_is_rethrown_for_retry() {
+        Map<String, Object> payload = Map.of(
+                "eventId", "EVT-USER-LOGIN-FAIL",
+                "eventType", "USER_LOGIN_FAILED");
+        AccountAnalytics existing = analyticsWithOpened(0L);
+        when(accountAnalyticsRepository.findByDate(any(LocalDate.class))).thenReturn(Optional.of(existing));
+        doThrow(new RuntimeException("database unavailable"))
+                .when(accountAnalyticsRepository).save(any(AccountAnalytics.class));
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+                consumer.consumeUserEvents(mockRecord("pulsepay.user.login.failed", payload)))
+                .isInstanceOf(IllegalStateException.class);
+
+        verify(valueOps, never()).set(anyString(), anyString(), anyLong(), any());
     }
 
     @Test

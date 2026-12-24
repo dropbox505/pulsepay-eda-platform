@@ -22,11 +22,12 @@
             <artifactId>spring-cloud-starter-gateway-server-webflux</artifactId>
         </dependency>
 
-        <!-- Eureka Client for service discovery -->
+        <!-- Eureka Client for service discovery temporarily disabled.
         <dependency>
             <groupId>org.springframework.cloud</groupId>
             <artifactId>spring-cloud-starter-netflix-eureka-client</artifactId>
         </dependency>
+        -->
 
         <!-- Spring Security (reactive) -->
         <dependency>

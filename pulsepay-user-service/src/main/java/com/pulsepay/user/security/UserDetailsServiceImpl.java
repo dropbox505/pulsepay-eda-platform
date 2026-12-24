@@ -1,5 +1,7 @@
 package com.pulsepay.user.security;
 
+import com.pulsepay.user.constants.ApiMessages;
+import com.pulsepay.user.constants.SecurityConstants;
 import com.pulsepay.user.entity.User;
 import com.pulsepay.user.enums.UserStatus;
 import com.pulsepay.user.repository.UserRepository;
@@ -29,12 +31,13 @@ public class UserDetailsServiceImpl implements UserDetailsService {
     @Override
     public UserDetails loadUserByUsername(String userId) throws UsernameNotFoundException {
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found: " + userId));
+                .orElseThrow(() -> new UsernameNotFoundException(
+                        ApiMessages.USER_NOT_FOUND_BY_ID.formatted(userId)));
 
         return org.springframework.security.core.userdetails.User.builder()
                 .username(user.getId())
                 .password(user.getPasswordHash())
-                .authorities(List.of(new SimpleGrantedAuthority("ROLE_USER")))
+                .authorities(List.of(new SimpleGrantedAuthority(SecurityConstants.USER_ROLE)))
                 .accountExpired(false)
                 .accountLocked(user.getStatus() == UserStatus.SUSPENDED)
                 .credentialsExpired(false)

@@ -1,7 +1,7 @@
 package com.pulsepay.gateway.service;
 
+import com.pulsepay.gateway.config.DirectServiceUrls;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
@@ -12,7 +12,7 @@ import java.time.Duration;
 import java.util.*;
 
 /**
- * Service that fetches OpenAPI specs from all downstream services via Eureka, merges them into a unified spec, and caches the result for 5 minutes.
+ * Service that fetches OpenAPI specs from all downstream services via direct URLs, merges them into a unified spec, and caches the result for 5 minutes.
  *
  * @author hamaridi
  * @date 11-12-2026
@@ -35,14 +35,16 @@ public class OpenApiAggregatorService {
             new ServiceEntry("pulsepay-user-service",          "User Service")
     );
 
-    private final WebClient.Builder lbWebClientBuilder;
+    private final WebClient.Builder webClientBuilder;
+    private final DirectServiceUrls directServiceUrls;
 
     // Cached merged spec — refreshes automatically via Mono.cache(Duration)
     private volatile Mono<Map<String, Object>> cachedSpec;
 
-    /** Constructs the aggregator service with a load-balanced WebClient builder for fetching downstream specs. */
-    public OpenApiAggregatorService(@Qualifier("lbWebClientBuilder") WebClient.Builder lbWebClientBuilder) {
-        this.lbWebClientBuilder = lbWebClientBuilder;
+    /** Constructs the aggregator service with a direct WebClient builder for fetching downstream specs. */
+    public OpenApiAggregatorService(WebClient.Builder webClientBuilder, DirectServiceUrls directServiceUrls) {
+        this.webClientBuilder = webClientBuilder;
+        this.directServiceUrls = directServiceUrls;
     }
 
     /** Returns the cached aggregated OpenAPI spec, building and caching it on the first call. */
@@ -81,9 +83,10 @@ public class OpenApiAggregatorService {
     /** Fetches the OpenAPI spec from a single downstream service, returning empty on timeout or error. */
     @SuppressWarnings("unchecked")
     private Mono<Map<String, Object>> fetchSpec(ServiceEntry service) {
-        return lbWebClientBuilder.build()
+        return webClientBuilder.build()
                 .get()
-                .uri("lb://" + service.serviceId() + "/v3/api-docs")
+                // Eureka URI disabled: .uri("lb://" + service.serviceId() + "/v3/api-docs")
+                .uri(directServiceUrls.baseUrl(service.serviceId()) + "/v3/api-docs")
                 .retrieve()
                 .bodyToMono(new ParameterizedTypeReference<Map<String, Object>>() {})
                 .timeout(FETCH_TIMEOUT)

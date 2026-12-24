@@ -27,6 +27,14 @@ x-spring-env: &spring-env
   KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS}
   KAFKA_API_KEY: ${KAFKA_API_KEY}
   KAFKA_API_SECRET: ${KAFKA_API_SECRET}
+  KAFKA_TOPIC_USER_REGISTERED: ${KAFKA_TOPIC_USER_REGISTERED:-pulsepay.user.registered}
+  KAFKA_TOPIC_USER_UPDATED: ${KAFKA_TOPIC_USER_UPDATED:-pulsepay.user.updated}
+  KAFKA_TOPIC_USER_LOGIN_SUCCESS: ${KAFKA_TOPIC_USER_LOGIN_SUCCESS:-pulsepay.user.login.success}
+  KAFKA_TOPIC_USER_LOGIN_FAILED: ${KAFKA_TOPIC_USER_LOGIN_FAILED:-pulsepay.user.login.failed}
+  KAFKA_TOPIC_USER_SUSPICIOUS_ACTIVITY: ${KAFKA_TOPIC_USER_SUSPICIOUS_ACTIVITY:-pulsepay.user.suspicious.activity}
+  KAFKA_TOPIC_USER_LOGOUT: ${KAFKA_TOPIC_USER_LOGOUT:-pulsepay.user.logout}
+  KAFKA_TOPIC_USER_PASSWORD_RESET_REQUESTED: ${KAFKA_TOPIC_USER_PASSWORD_RESET_REQUESTED:-pulsepay.user.password.reset.requested}
+  KAFKA_TOPIC_LEGACY_USER_EVENTS: ${KAFKA_TOPIC_LEGACY_USER_EVENTS:-user.events}
   # Redis (internal container)
   REDIS_HOST: redis
   REDIS_PORT: "6379"
@@ -38,9 +46,9 @@ x-spring-env: &spring-env
   DB_PORT: ${DB_PORT}
   # JWT
   JWT_SECRET: ${JWT_SECRET}
-  # Eureka (internal container)
-  EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://${EUREKA_USER}:${EUREKA_PASSWORD}@service-discovery:8761/eureka/
-  EUREKA_INSTANCE_PREFERIPADDRESS: "true"
+  # Eureka temporarily disabled for standalone testing.
+  # EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://${EUREKA_USER}:${EUREKA_PASSWORD}@service-discovery:8761/eureka/
+  # EUREKA_INSTANCE_PREFERIPADDRESS: "true"
   # JVM tuning
   JAVA_TOOL_OPTIONS: >-
     -XX:+UseContainerSupport
@@ -75,6 +83,32 @@ services:
 
   # ── Infrastructure ──────────────────────────────────────────────────────────
 
+  kafka-topic-provisioner:
+    image: confluentinc/cp-kafka:7.8.0
+    container_name: pulsepay-kafka-topic-provisioner
+    entrypoint: ["/bin/bash", "/infrastructure/kafka/create-topics.sh"]
+    environment:
+      KAFKA_BOOTSTRAP: ${KAFKA_BOOTSTRAP_SERVERS}
+      KAFKA_SECURITY_PROTOCOL: ${KAFKA_SECURITY_PROTOCOL:-SASL_SSL}
+      KAFKA_SASL_MECHANISM: ${KAFKA_SASL_MECHANISM:-PLAIN}
+      KAFKA_API_KEY: ${KAFKA_ADMIN_API_KEY}
+      KAFKA_API_SECRET: ${KAFKA_ADMIN_API_SECRET}
+      REPLICATION_FACTOR: ${KAFKA_REPLICATION_FACTOR:-3}
+      MIN_INSYNC_REPLICAS: ${KAFKA_MIN_INSYNC_REPLICAS:-2}
+      KAFKA_TOPIC_USER_REGISTERED: ${KAFKA_TOPIC_USER_REGISTERED:-pulsepay.user.registered}
+      KAFKA_TOPIC_USER_UPDATED: ${KAFKA_TOPIC_USER_UPDATED:-pulsepay.user.updated}
+      KAFKA_TOPIC_USER_LOGIN_SUCCESS: ${KAFKA_TOPIC_USER_LOGIN_SUCCESS:-pulsepay.user.login.success}
+      KAFKA_TOPIC_USER_LOGIN_FAILED: ${KAFKA_TOPIC_USER_LOGIN_FAILED:-pulsepay.user.login.failed}
+      KAFKA_TOPIC_USER_SUSPICIOUS_ACTIVITY: ${KAFKA_TOPIC_USER_SUSPICIOUS_ACTIVITY:-pulsepay.user.suspicious.activity}
+      KAFKA_TOPIC_USER_LOGOUT: ${KAFKA_TOPIC_USER_LOGOUT:-pulsepay.user.logout}
+      KAFKA_TOPIC_USER_PASSWORD_RESET_REQUESTED: ${KAFKA_TOPIC_USER_PASSWORD_RESET_REQUESTED:-pulsepay.user.password.reset.requested}
+      KAFKA_TOPIC_LEGACY_USER_EVENTS: ${KAFKA_TOPIC_LEGACY_USER_EVENTS:-user.events}
+    volumes:
+      - ./infrastructure/kafka:/infrastructure/kafka:ro
+    networks:
+      - backend
+    restart: "no"
+
   redis:
     image: redis:7.4-alpine
     container_name: pulsepay-redis
@@ -106,29 +140,28 @@ services:
         max-size: "20m"
         max-file: "3"
 
-  # ── Service Discovery (Eureka) ───────────────────────────────────────────────
-
-  service-discovery:
-    build:
-      context: .
-      dockerfile: Dockerfile
-      args:
-        SERVICE_NAME: pulsepay-service-discovery
-    image: pulsepay/service-discovery:${APP_VERSION:-1.0.0}
-    container_name: pulsepay-service-discovery
-    <<: *spring-deploy
-    ports:
-      - "8761:8761"
-    environment:
-      SPRING_PROFILES_ACTIVE: prod
-      SPRING_SECURITY_USER_NAME: ${EUREKA_USER}
-      SPRING_SECURITY_USER_PASSWORD: ${EUREKA_PASSWORD}
-      SERVER_PORT: "8761"
-    mem_limit: 384m
-    healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://${EUREKA_USER}:${EUREKA_PASSWORD}@localhost:8761/actuator/health"]
-      <<: *actuator-health
-      start_period: 60s
+  # ── Service Discovery (Eureka) temporarily disabled ─────────────────────────
+  # service-discovery:
+  #   build:
+  #     context: .
+  #     dockerfile: Dockerfile
+  #     args:
+  #       SERVICE_NAME: pulsepay-service-discovery
+  #   image: pulsepay/service-discovery:${APP_VERSION:-1.0.0}
+  #   container_name: pulsepay-service-discovery
+  #   <<: *spring-deploy
+  #   ports:
+  #     - "8761:8761"
+  #   environment:
+  #     SPRING_PROFILES_ACTIVE: prod
+  #     SPRING_SECURITY_USER_NAME: ${EUREKA_USER}
+  #     SPRING_SECURITY_USER_PASSWORD: ${EUREKA_PASSWORD}
+  #     SERVER_PORT: "8761"
+  #   mem_limit: 384m
+  #   healthcheck:
+  #     test: ["CMD-SHELL", "wget -qO- --header='Authorization: Basic ${EUREKA_AUTH_HEADER}' http://localhost:8761/actuator/health/readiness"]
+  #     <<: *actuator-health
+  #     start_period: 60s
 
   # ── API Gateway ──────────────────────────────────────────────────────────────
 
@@ -149,17 +182,25 @@ services:
     environment:
       <<: *spring-env
       SERVER_PORT: "8080"
+      PULSEPAY_SERVICES_ACCOUNT_URL: http://account-service:8081
+      PULSEPAY_SERVICES_KYC_URL: http://kyc-service:8082
+      PULSEPAY_SERVICES_FRAUD_URL: http://fraud-service:8084
+      PULSEPAY_SERVICES_NOTIFICATION_URL: http://notification-service:8083
+      PULSEPAY_SERVICES_AUDIT_URL: http://audit-service:8085
+      PULSEPAY_SERVICES_ANALYTICS_URL: http://analytics-service:8086
+      PULSEPAY_SERVICES_TRANSACTION_URL: http://transaction-service:8087
+      PULSEPAY_SERVICES_USER_URL: http://user-service:8088
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: "6379"
       SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD}
     mem_limit: 512m
     depends_on:
-      service-discovery:
-        condition: service_healthy
+      # service-discovery:
+      #   condition: service_healthy
       redis:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:8080/actuator/health"]
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/actuator/health/readiness"]
       <<: *actuator-health
 
   # ── User Service ─────────────────────────────────────────────────────────────
@@ -182,16 +223,26 @@ services:
       SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD}
       TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID}
       TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN}
-      TWILIO_SERVICE_SID: ${TWILIO_SERVICE_SID}
-      APP_BASE_URL: ${APP_BASE_URL}
+      TWILIO_MESSAGING_SERVICE_SID: ${TWILIO_MESSAGING_SERVICE_SID:-}
+      TWILIO_FROM_NUMBER: ${TWILIO_FROM_NUMBER:-}
+      SMTP_HOST: ${SMTP_HOST:-localhost}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-noreply@pulsepay.com}
+      SMTP_AUTH: ${SMTP_AUTH:-true}
+      SMTP_STARTTLS_ENABLE: ${SMTP_STARTTLS_ENABLE:-true}
+      EMAIL_OTP_TTL_SECONDS: ${EMAIL_OTP_TTL_SECONDS:-300}
     mem_limit: 512m
     depends_on:
-      service-discovery:
-        condition: service_healthy
+      kafka-topic-provisioner:
+        condition: service_completed_successfully
+      # service-discovery:
+      #   condition: service_healthy
       redis:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:8088/actuator/health"]
+      test: ["CMD", "wget", "-qO-", "http://localhost:8088/actuator/health/readiness"]
       <<: *actuator-health
 
   # ── Account Service ──────────────────────────────────────────────────────────
@@ -214,12 +265,14 @@ services:
       SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD}
     mem_limit: 512m
     depends_on:
-      service-discovery:
-        condition: service_healthy
+      kafka-topic-provisioner:
+        condition: service_completed_successfully
+      # service-discovery:
+      #   condition: service_healthy
       redis:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:8081/actuator/health"]
+      test: ["CMD", "wget", "-qO-", "http://localhost:8081/actuator/health/readiness"]
       <<: *actuator-health
 
   # ── Transaction Service ──────────────────────────────────────────────────────
@@ -237,17 +290,20 @@ services:
       <<: *spring-env
       SERVER_PORT: "8087"
       DB_URL: jdbc:postgresql://${DB_HOST}:${DB_PORT}/pulsepay_transaction_db
+      PULSEPAY_SERVICES_ACCOUNT_URL: http://account-service:8081
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: "6379"
       SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD}
     mem_limit: 512m
     depends_on:
-      service-discovery:
-        condition: service_healthy
+      kafka-topic-provisioner:
+        condition: service_completed_successfully
+      # service-discovery:
+      #   condition: service_healthy
       redis:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:8087/actuator/health"]
+      test: ["CMD", "wget", "-qO-", "http://localhost:8087/actuator/health/readiness"]
       <<: *actuator-health
 
   # ── KYC Service ──────────────────────────────────────────────────────────────
@@ -270,12 +326,14 @@ services:
       SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD}
     mem_limit: 512m
     depends_on:
-      service-discovery:
-        condition: service_healthy
+      kafka-topic-provisioner:
+        condition: service_completed_successfully
+      # service-discovery:
+      #   condition: service_healthy
       redis:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:8082/actuator/health"]
+      test: ["CMD", "wget", "-qO-", "http://localhost:8082/actuator/health/readiness"]
       <<: *actuator-health
 
   # ── Fraud Service ─────────────────────────────────────────────────────────────
@@ -298,12 +356,14 @@ services:
       SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD}
     mem_limit: 512m
     depends_on:
-      service-discovery:
-        condition: service_healthy
+      kafka-topic-provisioner:
+        condition: service_completed_successfully
+      # service-discovery:
+      #   condition: service_healthy
       redis:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:8084/actuator/health"]
+      test: ["CMD", "wget", "-qO-", "http://localhost:8084/actuator/health/readiness"]
       <<: *actuator-health
 
   # ── Audit Service ─────────────────────────────────────────────────────────────
@@ -326,12 +386,14 @@ services:
       SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD}
     mem_limit: 512m
     depends_on:
-      service-discovery:
-        condition: service_healthy
+      kafka-topic-provisioner:
+        condition: service_completed_successfully
+      # service-discovery:
+      #   condition: service_healthy
       redis:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:8085/actuator/health"]
+      test: ["CMD", "wget", "-qO-", "http://localhost:8085/actuator/health/readiness"]
       <<: *actuator-health
 
   # ── Notification Service ─────────────────────────────────────────────────────
@@ -360,12 +422,14 @@ services:
       SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE: ${MAIL_STARTTLS:-true}
     mem_limit: 512m
     depends_on:
-      service-discovery:
-        condition: service_healthy
+      kafka-topic-provisioner:
+        condition: service_completed_successfully
+      # service-discovery:
+      #   condition: service_healthy
       redis:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:8083/actuator/health"]
+      test: ["CMD", "wget", "-qO-", "http://localhost:8083/actuator/health/readiness"]
       <<: *actuator-health
 
   # ── Analytics Service ─────────────────────────────────────────────────────────
@@ -388,12 +452,14 @@ services:
       SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD}
     mem_limit: 512m
     depends_on:
-      service-discovery:
-        condition: service_healthy
+      kafka-topic-provisioner:
+        condition: service_completed_successfully
+      # service-discovery:
+      #   condition: service_healthy
       redis:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:8086/actuator/health"]
+      test: ["CMD", "wget", "-qO-", "http://localhost:8086/actuator/health/readiness"]
       <<: *actuator-health
 
   # ── Frontend (React + Nginx) ─────────────────────────────────────────────────

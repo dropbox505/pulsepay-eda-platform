@@ -1,6 +1,7 @@
 package com.pulsepay.user.dto.response;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.pulsepay.user.constants.ApiMessages;
 import lombok.Builder;
 
 import java.time.Instant;
@@ -31,9 +32,9 @@ public record ApiResponse<T>(
         return ok(message, null);
     }
 
-    /** Creates a successful response with the default "Success" message and the given data payload. */
+    /** Creates a successful response with the default message and the given data payload. */
     public static <T> ApiResponse<T> success(T data) {
-        return ok("Success", data);
+        return ok(ApiMessages.DEFAULT_SUCCESS, data);
     }
 
     /** Creates a successful response with the given message and no data payload. */

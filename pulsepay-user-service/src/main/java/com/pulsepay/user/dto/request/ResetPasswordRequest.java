@@ -1,5 +1,6 @@
 package com.pulsepay.user.dto.request;
 
+import com.pulsepay.user.constants.ValidationConstants;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -13,20 +14,21 @@ import jakarta.validation.constraints.Size;
  */
 @Schema(description = "Reset password with token")
 public record ResetPasswordRequest(
-        @NotBlank(message = "Reset token is required")
+        @NotBlank(message = ValidationConstants.RESET_TOKEN_REQUIRED)
         @Schema(description = "Token received via email")
         String resetToken,
 
-        @NotBlank(message = "New password is required")
-        @Size(min = 8, max = 128, message = "Password must be 8-128 characters")
+        @NotBlank(message = ValidationConstants.NEW_PASSWORD_REQUIRED)
+        @Size(min = ValidationConstants.PASSWORD_MIN_LENGTH, max = ValidationConstants.PASSWORD_MAX_LENGTH,
+                message = ValidationConstants.PASSWORD_LENGTH)
         @Pattern(
-            regexp = "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[@$!%*?&]).+$",
-            message = "Password must contain uppercase, lowercase, digit, and special character"
+            regexp = ValidationConstants.PASSWORD_PATTERN,
+            message = ValidationConstants.PASSWORD_COMPLEXITY
         )
         @Schema(example = "NewP@ss1!")
         String newPassword,
 
-        @NotBlank(message = "Confirm password is required")
+        @NotBlank(message = ValidationConstants.CONFIRM_PASSWORD_REQUIRED)
         @Schema(example = "NewP@ss1!")
         String confirmPassword
 ) {}

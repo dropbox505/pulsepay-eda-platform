@@ -62,8 +62,8 @@ spring:
       sasl.mechanism: ${KAFKA_SASL_MECHANISM:PLAIN}
       security.protocol: ${KAFKA_SECURITY_PROTOCOL:SASL_SSL}
     sasl:
-      username: ${KAFKA_API_KEY:TO6AB2CRKUMRSM72}
-      password: ${KAFKA_API_SECRET:cfltIMdtENGc0yKcSt6TEfS99Y8S4DbfepgqJN6867sgo+5Urb6/Q7UhvRtlx1Xw}
+      username: ${KAFKA_API_KEY}
+      password: ${KAFKA_API_SECRET}
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
@@ -71,14 +71,13 @@ spring:
       request-timeout-ms: 30000
       delivery-timeout-ms: 120000
       retries: 5
-    admin:
-      fail-fast: false
       
       
-eureka:
-  client:
-    service-url:
-      defaultZone: ${EUREKA_CLIENT_SVC_URL:http://eurekauser:eurekapass@localhost:8761/eureka/}
+# Temporarily disabled for standalone testing.
+# eureka:
+#   client:
+#     service-url:
+#       defaultZone: ${EUREKA_CLIENT_SVC_URL:http://eurekauser:eurekapass@localhost:8761/eureka/}
       
 
 resilience4j:

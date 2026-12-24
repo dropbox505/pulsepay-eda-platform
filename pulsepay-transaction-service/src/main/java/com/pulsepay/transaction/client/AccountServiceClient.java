@@ -18,6 +18,7 @@ import java.util.UUID;
  */
 @FeignClient(
     name = "pulsepay-account-service",
+    url = "${pulsepay.services.account.url:http://localhost:8081}",
     fallbackFactory = AccountServiceClientFallback.class
 )
 public interface AccountServiceClient {

@@ -29,7 +29,7 @@ class JwtServiceTest {
     // Base64 of "test-dev-jwt-secret-key-for-local-development-only" (50 chars = 400 bits > 256 bits required)
     private static final String TEST_SECRET =
             "dGVzdC1kZXYtand0LXNlY3JldC1rZXktZm9yLWxvY2FsLWRldmVsb3BtZW50LW9ubHk=";
-    private static final long ACCESS_TOKEN_EXPIRATION = 86_400_000L; // 24 hours
+    private static final long ACCESS_TOKEN_EXPIRATION = 86_400_000L; // configured 24 hours
     private static final String ISSUER = "pulsepay-test";
 
     private JwtService jwtService;
@@ -124,6 +124,8 @@ class JwtServiceTest {
         assertNotNull(expiration);
         assertTrue(expiration.after(new Date()),
                 "Token expiration should be in the future");
+        assertTrue(expiration.getTime() - System.currentTimeMillis() <= 900_000L,
+                "Access-token lifetime must be capped at 15 minutes");
     }
 
     // ─── isTokenValid ──────────────────────────────────────────────────────────
@@ -177,9 +179,9 @@ class JwtServiceTest {
     // ─── getAccessTokenExpiration ─────────────────────────────────────────────
 
     @Test
-    @DisplayName("getAccessTokenExpiration: returns the configured value")
+    @DisplayName("getAccessTokenExpiration: returns the capped access-token lifetime")
     void getAccessTokenExpiration_returnsConfiguredValue() {
-        assertEquals(ACCESS_TOKEN_EXPIRATION, jwtService.getAccessTokenExpiration());
+        assertEquals(900_000L, jwtService.getAccessTokenExpiration());
     }
 
     // ─── generateAccessToken with null firstName ───────────────────────────────

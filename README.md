@@ -42,7 +42,7 @@ PulsePay is a **10-service event-driven banking platform** designed for real-wor
 |---|---|
 | Microservices | 10 (+ 1 shared library) |
 | REST Endpoints | 55 (via API Gateway) |
-| Kafka Topics | 56 (28 primary + 28 Dead-Letter) |
+| Kafka Topics | 64 active (32 primary + 32 DLT), plus 2 temporary user-event migration topics |
 | Databases | 8 isolated PostgreSQL schemas |
 | Test Classes | 57 |
 | JaCoCo Coverage Gate | 80% line / 75% branch |
@@ -91,7 +91,7 @@ graph TB
     end
 
     subgraph Infra["Infrastructure"]
-        KAFKA[Confluent Kafka\nAzure East US\n56 Topics · Avro]
+        KAFKA[Confluent Kafka\nAzure East US\n64 Active Topics · JSON/Avro]
         PG[(PostgreSQL\n8 Databases\nFlyway Migrations)]
         REDIS[(Redis 7.4\nSession · Cache · Idempotency)]
     end
@@ -119,18 +119,24 @@ flowchart LR
         P_KS[KYC Service]
     end
 
-    subgraph Topics["Kafka Topics\nConfluent Cloud · Avro · Schema Registry"]
+    subgraph Topics["Kafka Topics\nConfluent Cloud · Service event contracts"]
         direction TB
-        T1[pulsepay.customer.registered]
-        T2[pulsepay.account.opened]
-        T3[pulsepay.account.kyc.completed]
-        T4[pulsepay.account.fraud.checked]
-        T5[pulsepay.transaction.initiated]
-        T6[pulsepay.transaction.completed]
-        T7[pulsepay.notification.requested]
-        T8[pulsepay.fraud.alert.raised]
-        T9[pulsepay.saga.account.opening.*]
-        DLT[*.DLT — Dead-Letter Topics\n28 DLTs · 30-day retention]
+        T1[pulsepay.user.registered]
+        T2[pulsepay.user.updated]
+        T3[pulsepay.user.login.success]
+        T4[pulsepay.user.login.failed]
+        T5[pulsepay.user.suspicious.activity]
+        T6[pulsepay.user.logout]
+        T7[pulsepay.user.password.reset.requested]
+        T8[pulsepay.account.opened]
+        T9[pulsepay.account.kyc.completed]
+        T10[pulsepay.account.fraud.checked]
+        T11[pulsepay.transaction.initiated]
+        T12[pulsepay.transaction.completed]
+        T13[pulsepay.notification.requested]
+        T14[pulsepay.fraud.alert.raised]
+        T15[pulsepay.saga.account.opening.*]
+        DLT[*.DLT — Dead-Letter Topics\n32 active DLTs · 30-day retention]
     end
 
     subgraph Consumers["Event Consumers"]
@@ -369,7 +375,7 @@ pulsepay-eda/
 │   └── package.json
 │
 ├── infrastructure/
-│   ├── kafka/create-topics.sh       # Provisions 56 Kafka topics
+│   ├── kafka/create-topics.sh       # Provisions active topics and temporary migration topics
 │   ├── prometheus/prometheus.yml    # Scrape config for all services
 │   ├── grafana/                     # Dashboard JSON + datasource config
 │   └── postgres/init/               # DB initialisation scripts
@@ -451,7 +457,7 @@ src/main/java/com/pulsepay/<service>/
 | Container Registry | Docker Hub / GHCR |
 | Monitoring | Prometheus + Grafana |
 | Tracing | Zipkin |
-| Kafka Provisioning | Custom shell script (56 topics) |
+| Kafka Provisioning | Dedicated one-shot topic-provisioner + shell script |
 | Code Coverage | JaCoCo (80% line gate) |
 
 ---
@@ -505,6 +511,9 @@ REDIS_PASSWORD=<strong-redis-password>
 KAFKA_BOOTSTRAP_SERVERS=<cluster>.confluent.cloud:9092
 KAFKA_API_KEY=<api-key>
 KAFKA_API_SECRET=<api-secret>
+KAFKA_ADMIN_API_KEY=<topic-provisioner-api-key>
+KAFKA_ADMIN_API_SECRET=<topic-provisioner-api-secret>
+KAFKA_REPLICATION_FACTOR=3
 
 # JWT — generate with: openssl rand -base64 64
 JWT_SECRET=<min-256-bit-base64-encoded-secret>
@@ -512,7 +521,8 @@ JWT_SECRET=<min-256-bit-base64-encoded-secret>
 # Twilio OTP
 TWILIO_ACCOUNT_SID=AC...
 TWILIO_AUTH_TOKEN=<token>
-TWILIO_SERVICE_SID=VA...
+TWILIO_MESSAGING_SERVICE_SID=MG... # Preferred; alternatively set TWILIO_FROM_NUMBER
+TWILIO_FROM_NUMBER=+1...
 
 # Mail
 MAIL_HOST=smtp.sendgrid.net
@@ -522,6 +532,25 @@ MAIL_PASSWORD=<sendgrid-api-key>
 ```
 
 > **Never commit `.env`** — it is in `.gitignore`. Commit only `.env.example`.
+
+### User-Service Configuration
+
+The User Service reads database, Redis, Kafka, JWT, and Twilio settings from
+environment variables. `JWT_SECRET` is required and must be a strong Base64
+secret; no development secret is bundled in the service. The `local` profile
+defaults to localhost PostgreSQL/Redis/Kafka. Provide `DB_PASSWORD` and Twilio
+credentials when starting the service directly, or set `TWILIO_MOCK_ENABLED=true`
+to exercise OTP flows without sending SMS.
+
+Operational overrides are available through `JWT_ACCESS_TOKEN_EXPIRATION_MS`,
+`JWT_REFRESH_TOKEN_EXPIRATION_MS`, `JWT_BLACKLIST_GRACE_SECONDS`, `OTP_TTL_SECONDS`,
+`OTP_VERIFIED_SESSION_TTL_SECONDS`, `OTP_RATE_LIMIT_WINDOW_SECONDS`,
+`OTP_MAX_ATTEMPTS`, `PASSWORD_RESET_TOKEN_EXPIRY_MINUTES`, and `BCRYPT_STRENGTH`.
+Kafka producer/admin retries, timeouts, batching, topic partitions, replication,
+and connection tuning can also be overridden with the corresponding
+`KAFKA_PRODUCER_*`, `KAFKA_ADMIN_*`, `KAFKA_TOPIC_*`, and `KAFKA_*` variables.
+Set `PULSEPAY_USER_SERVICE_URL` and `PULSEPAY_API_GATEWAY_URL` to publish the
+appropriate OpenAPI server URLs for a deployment.
 
 ### Database Initialisation
 
@@ -542,13 +571,36 @@ Flyway runs migrations automatically on service startup.
 
 ### Kafka Topic Provisioning
 
-For self-hosted Kafka (not Confluent Cloud):
+The Compose stack runs a one-shot `kafka-topic-provisioner` before Kafka-enabled
+services. Its dedicated `KAFKA_ADMIN_API_KEY` / `KAFKA_ADMIN_API_SECRET` must have
+topic create/describe permissions. Runtime `KAFKA_API_KEY` credentials should
+have only the read/write permissions required by each service.
+
+For self-hosted Kafka, provision topics explicitly before starting consumers:
 
 ```bash
-KAFKA_BOOTSTRAP=localhost:9092 bash infrastructure/kafka/create-topics.sh
+KAFKA_BOOTSTRAP=localhost:9092 \
+REPLICATION_FACTOR=1 MIN_INSYNC_REPLICAS=1 \
+bash infrastructure/kafka/create-topics.sh
 ```
 
-This creates 56 topics (28 primary + 28 DLTs). On Confluent Cloud, topics are created automatically on first message or via the Confluent CLI.
+The script creates 32 active primary topics and 32 DLTs; user-domain topics use
+three partitions and their DLTs use one partition. Primary retention defaults to
+7 days and DLT retention to 30 days. Confluent Cloud provisioning uses replication
+factor 3 by default. Topic names for user events can be overridden with the
+`KAFKA_TOPIC_USER_*` variables, which must be set consistently for the producer,
+Audit/Analytics consumers, and provisioner.
+
+The script also retains `user.events` and its DLT temporarily so Audit can drain
+pre-migration records using the existing `audit-svc-auth-group`. It does not
+delete legacy topics, including `pulsepay.auth.*`; delete none until consumer
+lag, DLT contents, and historical audit coverage have been reviewed.
+
+The shared Avro file also contains legacy login schema definitions. Current
+User-Service login publishing uses JSON event records, not those Avro schemas.
+Their generated record names now use the `User` prefix; downstream consumers
+that generated Avro classes from the previous names must coordinate a compatible
+schema/client migration before upgrading.
 
 ---
 
@@ -567,19 +619,35 @@ mvn clean verify
 ### Start All Services (Windows — PowerShell)
 
 ```powershell
-# Start Eureka → Gateway → 8 services + React frontend
+# Rebuild changed services, provision Kafka topics, then start Eureka → Gateway → services
 .\start-pulsepay.ps1
+
+# Use only if all required topics were already provisioned on the configured cluster
+.\start-pulsepay.ps1 -SkipKafkaProvisioning
 
 # Stop everything
 .\stop-pulsepay.ps1
 ```
 
+The startup script loads `.env` when present, stops prior PulsePay service JVMs,
+runs the one-shot Kafka provisioner, removes the admin credentials from its
+environment, rebuilds User-Service, Audit-Service, Analytics-Service, and Gateway,
+then launches Java processes. Docker Compose and separate Kafka admin credentials
+are required unless topics were provisioned independently and
+`-SkipKafkaProvisioning` is supplied. Admin credentials are not inherited by the
+runtime service JVMs.
+
 Startup order enforced by the script:
-1. `pulsepay-service-discovery` (Eureka) — waits 20 s
+1. `pulsepay-service-discovery` (Eureka) — temporarily disabled
 2. `pulsepay-api-gateway` — waits 5 s
 3. All 8 business services + React frontend (parallel)
 
 Log files are written to `logs/<service-name>.log`.
+
+**Temporary standalone mode:** Eureka server/client dependencies, annotations, and
+configuration are commented out. Gateway routes and the Transaction-to-Account
+Feign client use direct URLs; override them with `PULSEPAY_SERVICES_<SERVICE>_URL`
+environment variables when services are not running on the default local ports.
 
 ### Start Individual Service (Linux/Mac)
 
@@ -604,7 +672,7 @@ Vite proxies `/api` → `http://localhost:8080` (gateway).
 
 | Service | URL | Swagger UI |
 |---|---|---|
-| Eureka Dashboard | http://localhost:8761 | — |
+| Eureka Dashboard (temporarily disabled) | — | — |
 | API Gateway | http://localhost:8080 | http://localhost:8080/swagger-ui.html |
 | User Service | http://localhost:8088 | http://localhost:8088/swagger-ui.html |
 | Account Service | http://localhost:8081 | http://localhost:8081/swagger-ui.html |
@@ -1266,7 +1334,10 @@ Each service exposes Swagger UI at `/swagger-ui.html` and OpenAPI spec at `/v3/a
 
 ## 14. Troubleshooting
 
-### Services Not Registering with Eureka
+### Legacy Eureka Registration Troubleshooting
+
+Eureka is temporarily disabled. This section applies only after restoring the
+commented Eureka dependencies and configuration.
 
 **Symptom:** Gateway returns `503` or `no instances available`.
 

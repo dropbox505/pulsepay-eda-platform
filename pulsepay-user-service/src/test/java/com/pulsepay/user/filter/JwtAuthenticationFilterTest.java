@@ -17,6 +17,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.User;
 
 import java.util.Collections;
 
@@ -67,8 +68,10 @@ class JwtAuthenticationFilterTest {
     void doFilterInternal_valid_non_blacklisted_token_sets_auth() throws Exception {
         request.addHeader("Authorization", "Bearer valid.jwt.token");
 
-        UserDetails userDetails = mock(UserDetails.class);
-        when(userDetails.getAuthorities()).thenReturn(Collections.emptyList());
+        UserDetails userDetails = User.withUsername("user-001")
+                .password("unused")
+                .authorities(Collections.emptyList())
+                .build();
 
         when(jwtService.isTokenValid("valid.jwt.token")).thenReturn(true);
         when(jwtService.extractJti("valid.jwt.token")).thenReturn("jti-001");
@@ -81,6 +84,46 @@ class JwtAuthenticationFilterTest {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         assertThat(auth).isNotNull();
         assertThat(auth.getPrincipal()).isEqualTo(userDetails);
+    }
+
+    @Test
+    void doFilterInternal_lockedAccount_doesNotSetAuthentication() throws Exception {
+        request.addHeader("Authorization", "Bearer valid.jwt.token");
+        UserDetails lockedUser = User.withUsername("user-001")
+                .password("unused")
+                .authorities(Collections.emptyList())
+                .accountLocked(true)
+                .build();
+
+        when(jwtService.isTokenValid("valid.jwt.token")).thenReturn(true);
+        when(jwtService.extractJti("valid.jwt.token")).thenReturn("jti-001");
+        when(authService.isTokenBlacklisted("jti-001")).thenReturn(false);
+        when(jwtService.extractUserId("valid.jwt.token")).thenReturn("user-001");
+        when(userDetailsService.loadUserByUsername("user-001")).thenReturn(lockedUser);
+
+        filter.doFilterInternal(request, response, chain);
+
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+    }
+
+    @Test
+    void doFilterInternal_disabledAccount_doesNotSetAuthentication() throws Exception {
+        request.addHeader("Authorization", "Bearer valid.jwt.token");
+        UserDetails disabledUser = User.withUsername("user-001")
+                .password("unused")
+                .authorities(Collections.emptyList())
+                .disabled(true)
+                .build();
+
+        when(jwtService.isTokenValid("valid.jwt.token")).thenReturn(true);
+        when(jwtService.extractJti("valid.jwt.token")).thenReturn("jti-001");
+        when(authService.isTokenBlacklisted("jti-001")).thenReturn(false);
+        when(jwtService.extractUserId("valid.jwt.token")).thenReturn("user-001");
+        when(userDetailsService.loadUserByUsername("user-001")).thenReturn(disabledUser);
+
+        filter.doFilterInternal(request, response, chain);
+
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
     }
 
     @Test

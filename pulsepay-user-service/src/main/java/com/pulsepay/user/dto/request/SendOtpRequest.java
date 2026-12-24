@@ -1,5 +1,6 @@
 package com.pulsepay.user.dto.request;
 
+import com.pulsepay.user.constants.ValidationConstants;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -12,8 +13,9 @@ import jakarta.validation.constraints.Pattern;
  */
 @Schema(description = "Request to send OTP via SMS")
 public record SendOtpRequest(
-        @NotBlank(message = "Phone number is required")
-        @Pattern(regexp = "^\\+91[6-9]\\d{9}$", message = "Phone must be a valid Indian mobile number (e.g. +919876543210)")
-        @Schema(example = "+919876543210")
+        @NotBlank(message = ValidationConstants.PHONE_NUMBER_REQUIRED)
+        @Pattern(regexp = ValidationConstants.INDIAN_PHONE_NUMBER_PATTERN,
+                message = ValidationConstants.INVALID_PHONE_NUMBER)
+        @Schema(example = ValidationConstants.EXAMPLE_PHONE_NUMBER)
         String phoneNumber
 ) {}

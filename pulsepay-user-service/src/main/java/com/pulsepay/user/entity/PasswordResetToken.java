@@ -24,8 +24,8 @@ public class PasswordResetToken {
     @Column(length = 36)
     private String id;
 
-    @Column(nullable = false, unique = true, length = 512)
-    private String token;
+    @Column(name = "token", nullable = false, unique = true, length = 512)
+    private String tokenHash;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", nullable = false)

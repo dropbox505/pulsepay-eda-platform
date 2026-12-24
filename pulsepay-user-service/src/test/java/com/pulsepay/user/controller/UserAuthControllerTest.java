@@ -3,7 +3,9 @@ package com.pulsepay.user.controller;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.pulsepay.user.dto.request.LoginRequest;
 import com.pulsepay.user.dto.request.RegisterRequest;
+import com.pulsepay.user.dto.request.SendEmailOtpRequest;
 import com.pulsepay.user.dto.request.UpdateProfileRequest;
+import com.pulsepay.user.dto.request.VerifyEmailOtpRequest;
 import com.pulsepay.user.dto.response.AuthResponse;
 import com.pulsepay.user.dto.response.OtpSentResponse;
 import com.pulsepay.user.dto.response.UserProfileResponse;
@@ -11,6 +13,7 @@ import com.pulsepay.user.entity.User;
 import com.pulsepay.user.enums.UserStatus;
 import com.pulsepay.user.exception.InvalidCredentialsException;
 import com.pulsepay.user.exception.InvalidTokenException;
+import com.pulsepay.user.exception.EmailDeliveryException;
 import com.pulsepay.user.exception.UserAlreadyExistsException;
 import com.pulsepay.user.filter.JwtAuthenticationFilter;
 import com.pulsepay.user.service.AuthService;
@@ -217,6 +220,66 @@ class UserAuthControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(badJson))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("POST /email/send-otp: valid email → 200 without exposing OTP")
+    void sendEmailOtp_validEmail_returnsConfirmation() throws Exception {
+        mockMvc.perform(post(BASE + "/email/send-otp")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                new SendEmailOtpRequest("test@example.com"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.expires_in").value(300))
+                .andExpect(jsonPath("$.data.otp").doesNotExist());
+
+        verify(authService).sendEmailOtp(any());
+    }
+
+    @Test
+    @DisplayName("POST /email/verify-otp: invalid code → 400")
+    void verifyEmailOtp_invalidCode_returns400() throws Exception {
+        when(authService.verifyEmailOtp(any())).thenReturn(false);
+
+        mockMvc.perform(post(BASE + "/email/verify-otp")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                new VerifyEmailOtpRequest("test@example.com", "123456"))))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("POST /email/send-otp: delivery failure → safe 503")
+    void sendEmailOtp_deliveryFailure_returnsSafe503() throws Exception {
+        doThrow(new EmailDeliveryException("provider details", new RuntimeException()))
+                .when(authService).sendEmailOtp(any());
+
+        mockMvc.perform(post(BASE + "/email/send-otp")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                new SendEmailOtpRequest("test@example.com"))))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.message").value(
+                        "Email service is temporarily unavailable. Please try again later."));
+    }
+
+    @Test
+    @WithMockUser(username = "user-id-123")
+    @DisplayName("GET /email/verification-status: returns email status")
+    void getEmailVerificationStatus_returnsEmailStatus() throws Exception {
+        when(userService.getProfile("user-id-123")).thenReturn(UserProfileResponse.builder()
+                .id("user-id-123")
+                .emailVerified(true)
+                .phoneVerified(false)
+                .build());
+
+        mockMvc.perform(get(BASE + "/email/verification-status"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.email_verified").value(true));
     }
 
     // ─── GET /profile ────────────────────────────────────────────────────────

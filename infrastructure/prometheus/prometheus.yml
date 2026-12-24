@@ -34,14 +34,14 @@ scrape_configs:
       - targets: ["localhost:9090"]
     metrics_path: /metrics
 
-  # ── Service Discovery (Eureka) ────────────────────────────────────────────────
-  - job_name: "service-discovery"
-    metrics_path: /actuator/prometheus
-    static_configs:
-      - targets: ["pulsepay-service-discovery:8761"]
-        labels:
-          service:     "service-discovery"
-          environment: "local-dev"
+  # ── Service Discovery (Eureka) temporarily disabled ─────────────────────────
+  # - job_name: "service-discovery"
+  #   metrics_path: /actuator/prometheus
+  #   static_configs:
+  #     - targets: ["pulsepay-service-discovery:8761"]
+  #       labels:
+  #         service:     "service-discovery"
+  #         environment: "local-dev"
 
   # ── API Gateway ────────────────────────────────────────────────────────────
   - job_name: "api-gateway"

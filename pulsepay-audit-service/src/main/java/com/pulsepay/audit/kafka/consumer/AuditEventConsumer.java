@@ -20,7 +20,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Kafka consumer that processes events from all 28 primary topics and writes an immutable audit log entry for each one.
+ * Kafka consumer that processes events from all 32 primary topics and writes an immutable audit log entry for each one.
  *
  * @author hamaridi
  * @date 11-12-2026
@@ -152,21 +152,35 @@ public class AuditEventConsumer {
     }
 
     // =========================================================================
-    //  7. Auth events (3 topics)
+    //  7. User events
     // =========================================================================
 
-    /** Consumes authentication domain events (login success, login failed, suspicious activity) and persists an audit entry. */
+    /** Consumes user-domain events and persists an audit entry. */
     @KafkaListener(
             topics = {
-                KafkaTopics.AUTH_LOGIN_SUCCESS,
-                KafkaTopics.AUTH_LOGIN_FAILED,
-                KafkaTopics.AUTH_SUSPICIOUS_ACTIVITY
+                KafkaTopics.USER_REGISTERED,
+                KafkaTopics.USER_UPDATED,
+                KafkaTopics.USER_LOGIN_SUCCESS,
+                KafkaTopics.USER_LOGIN_FAILED,
+                KafkaTopics.USER_SUSPICIOUS_ACTIVITY,
+                KafkaTopics.USER_LOGOUT,
+                KafkaTopics.USER_PASSWORD_RESET_REQUESTED
             },
+            groupId = "audit-svc-user-group",
+            containerFactory = "auditKafkaListenerContainerFactory"
+    )
+    public void consumeUserEvents(ConsumerRecord<String, Object> record, Acknowledgment ack) {
+        processAuditRecord(record, "USER", ack);
+    }
+
+    /** Drains the pre-migration shared user topic with its existing consumer group. */
+    @KafkaListener(
+            topics = KafkaTopics.LEGACY_USER_EVENTS,
             groupId = "audit-svc-auth-group",
             containerFactory = "auditKafkaListenerContainerFactory"
     )
-    public void consumeAuthEvents(ConsumerRecord<String, Object> record, Acknowledgment ack) {
-        processAuditRecord(record, "AUTH", ack);
+    public void consumeLegacyUserEvents(ConsumerRecord<String, Object> record, Acknowledgment ack) {
+        processAuditRecord(record, "USER", ack);
     }
 
     // =========================================================================
@@ -191,7 +205,7 @@ public class AuditEventConsumer {
     // =========================================================================
 
     /**
-     * Central audit-record processor shared by all 8 listener methods.
+     * Central audit-record processor shared by all 9 listener methods.
      *
      * <ol>
      *   <li>Extract {@code eventId} from the payload map.</li>
@@ -220,6 +234,9 @@ public class AuditEventConsumer {
             // 1. Extract eventId
             String eventId = extractField(payload, "eventId");
             if (eventId == null) {
+                if (topic.startsWith("pulsepay.user.")) {
+                    throw new IllegalArgumentException("User event is missing its eventId");
+                }
                 eventId = UUID.randomUUID().toString();
             }
 
@@ -253,7 +270,7 @@ public class AuditEventConsumer {
                     .eventType(eventType)
                     .aggregateType(aggregateType)
                     .aggregateId(aggregateId)
-                    .action(deriveAction(topic))
+                    .action(deriveAction(topic, payload))
                     .actorType(deriveActorType(topic))
                     .newValue(newValue)
                     .correlationId(correlationId)
@@ -291,6 +308,12 @@ public class AuditEventConsumer {
      * in the audit log's {@code action} column.
      */
     private String deriveAction(String topic) {
+        if (topic.equals("pulsepay.user.updated"))        return "UPDATED";
+        if (topic.endsWith(".logout"))                 return "LOGOUT";
+        if (topic.endsWith(".password.reset.requested")) return "PASSWORD_RESET_REQUESTED";
+        if (topic.contains(".login.success"))           return "LOGIN_SUCCESS";
+        if (topic.contains(".login.failed"))             return "LOGIN_FAILED";
+        if (topic.contains(".suspicious.activity"))      return "SUSPICIOUS_ACTIVITY";
         if (topic.contains(".opened"))               return "OPENED";
         if (topic.contains(".status.changed"))       return "STATUS_CHANGED";
         if (topic.contains(".closed"))               return "CLOSED";
@@ -298,7 +321,7 @@ public class AuditEventConsumer {
         if (topic.contains(".balance.updated"))      return "BALANCE_UPDATED";
         if (topic.contains(".registered"))           return "REGISTERED";
         if (topic.contains(".profile.updated"))      return "PROFILE_UPDATED";
-        if (topic.contains(".login") && !topic.contains("auth.")) return "LOGIN";
+        if (topic.contains(".login"))             return "LOGIN";
         if (topic.contains(".otp.sent"))             return "OTP_SENT";
         if (topic.contains(".kyc.initiated") || topic.contains("kyc.initiated")) return "KYC_INITIATED";
         if (topic.contains(".kyc.completed"))        return "KYC_COMPLETED";
@@ -313,10 +336,32 @@ public class AuditEventConsumer {
         if (topic.contains(".reversed"))             return "REVERSED";
         if (topic.contains(".requested"))            return "REQUESTED";
         if (topic.contains(".delivered"))            return "DELIVERED";
-        if (topic.contains(".login.success"))        return "LOGIN_SUCCESS";
-        if (topic.contains(".login.failed"))         return "LOGIN_FAILED";
-        if (topic.contains(".suspicious.activity"))  return "SUSPICIOUS_ACTIVITY";
         return "EVENT";
+    }
+
+    private String deriveAction(String topic, Object payload) {
+        if ("user.events".equals(topic) && payload instanceof Map<?, ?> map) {
+            Object eventType = map.get("eventType");
+            if (eventType instanceof String type) {
+                if (type.contains("LOGIN_SUCCESS")) return "LOGIN_SUCCESS";
+                if (type.contains("LOGIN_FAILED")) return "LOGIN_FAILED";
+                if (type.contains("SUSPICIOUS_ACTIVITY")) return "SUSPICIOUS_ACTIVITY";
+                if (type.contains("LOGOUT")) return "LOGOUT";
+                if (type.contains("PASSWORD_RESET")) return "PASSWORD_RESET_REQUESTED";
+                if (type.contains("REGISTERED")) return "REGISTERED";
+            }
+            if (map.containsKey("logoutMethod")) return "LOGOUT";
+            if (map.containsKey("resetUrl")) return "PASSWORD_RESET_REQUESTED";
+            if (map.containsKey("registeredAt")) return "REGISTERED";
+            if (map.containsKey("loginAt")) return "LOGIN_SUCCESS";
+            if (map.containsKey("reason")) {
+                Object reason = map.get("reason");
+                return reason instanceof String reasonText && reasonText.contains("SUSPENDED")
+                        ? "SUSPICIOUS_ACTIVITY" : "LOGIN_FAILED";
+            }
+            if (map.containsKey("loginMethod")) return "LOGIN_SUCCESS";
+        }
+        return deriveAction(topic);
     }
 
     // =========================================================================
@@ -332,7 +377,7 @@ public class AuditEventConsumer {
         if (topic.startsWith("pulsepay.account.opened"))  return "CUSTOMER";
         if (topic.startsWith("pulsepay.customer."))       return "CUSTOMER";
         if (topic.startsWith("pulsepay.transaction."))    return "CUSTOMER";
-        if (topic.startsWith("pulsepay.auth."))           return "CUSTOMER";
+        if (topic.startsWith("pulsepay.user.") || "user.events".equals(topic)) return "CUSTOMER";
         // System/service-generated events
         return "SYSTEM";
     }
@@ -353,33 +398,27 @@ public class AuditEventConsumer {
      * Extracts a named String field from a generic event payload.
      * Handles both {@code Map<String,Object>} payloads (Jackson deserialized
      * as {@code LinkedHashMap}) and arbitrary POJOs by converting via Jackson.
-     * Returns {@code null} if the field is absent or the payload cannot be parsed.
+     * Returns {@code null} if the field is absent. Conversion failures propagate to the retry handler.
      */
     @SuppressWarnings("unchecked")
     private String extractField(Object payload, String fieldName) {
         if (payload == null) return null;
-        try {
-            Map<String, Object> map;
-            if (payload instanceof Map) {
-                map = (Map<String, Object>) payload;
-            } else {
-                map = objectMapper.convertValue(payload, new TypeReference<Map<String, Object>>() {});
-            }
-            Object value = map.get(fieldName);
-            return value != null ? value.toString() : null;
-        } catch (Exception e) {
-            log.debug("Could not extract field '{}' from payload: {}", fieldName, e.getMessage());
-            return null;
+        Map<String, Object> map;
+        if (payload instanceof Map) {
+            map = (Map<String, Object>) payload;
+        } else {
+            map = objectMapper.convertValue(payload, new TypeReference<Map<String, Object>>() {});
         }
+        Object value = map.get(fieldName);
+        return value != null ? value.toString() : null;
     }
 
-    /** Serializes the given object to a JSON string, returning an empty JSON object on failure. */
+    /** Serializes the event payload or fails processing so the Kafka error handler can retry it. */
     private String toJson(Object obj) {
         try {
             return objectMapper.writeValueAsString(obj);
         } catch (Exception e) {
-            log.warn("Failed to serialize event payload to JSON: {}", e.getMessage());
-            return "{}";
+            throw new IllegalStateException("Failed to serialize event payload to JSON", e);
         }
     }
 }

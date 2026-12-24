@@ -1,8 +1,8 @@
 spring:
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/pulsepay_transaction_db?sslmode=require}
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/pulsepay_transaction_db}
     username: ${DB_USERNAME:postgres}
-    password: ${DB_PASSWORD:8tVc1vSvQxMETD5Qd9L86QzE}
+    password: ${DB_PASSWORD:09g81a0505}
     driver-class-name: org.postgresql.Driver
     hikari:
       connection-timeout: 20000
@@ -13,7 +13,7 @@ spring:
       max-lifetime: 1200000
   jpa:
     hibernate:
-      ddl-auto: ${DDL_AUTO:create}
+      ddl-auto: ${DDL_AUTO:validate}
     show-sql: true
     properties:
       hibernate:
@@ -69,10 +69,11 @@ spring:
       fail-fast: false
       
       
-eureka:
-  client:
-    service-url:
-      defaultZone: ${EUREKA_CLIENT_SVC_URL:http://eurekauser:eurekapass@localhost:8761/eureka/}
+# Temporarily disabled for standalone testing.
+# eureka:
+#   client:
+#     service-url:
+#       defaultZone: ${EUREKA_CLIENT_SVC_URL:http://eurekauser:eurekapass@localhost:8761/eureka/}
 
 resilience4j:
   circuitbreaker:

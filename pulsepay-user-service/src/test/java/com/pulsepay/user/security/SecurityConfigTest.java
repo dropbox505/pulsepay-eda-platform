@@ -123,6 +123,25 @@ class SecurityConfigTest {
                 "Public endpoint /verify-otp must not block with 401");
     }
 
+    @Test
+    @DisplayName("POST /email/send-otp: no auth → not 401")
+    void sendEmailOtp_noAuth_isNotUnauthorized() throws Exception {
+        MvcResult result = mockMvc.perform(post("/api/v1/user/email/send-otp")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andReturn();
+        assertNotEquals(401, result.getResponse().getStatus(),
+                "Email OTP endpoint must be accessible before account activation");
+    }
+
+    @Test
+    @DisplayName("GET /email/verification-status: no auth → 401")
+    void emailVerificationStatus_noAuth_returns401() throws Exception {
+        mockMvc.perform(get("/api/v1/user/email/verification-status"))
+                .andExpect(status().isUnauthorized());
+    }
+
     // ─── Protected endpoints – must return 401 when unauthenticated ────────
 
     @Test
@@ -156,36 +175,36 @@ class SecurityConfigTest {
                 .andExpect(status().isUnauthorized());
     }
 
-    // ─── Endpoints NOT in PUBLIC_PATHS → 401 when unauthenticated ─────────────
+    // ─── Token-based public endpoints ────────────────────────────────────────
 
     @Test
-    @DisplayName("POST /forgot-password: no auth → 401 Unauthorized (not in PUBLIC_PATHS)")
-    void forgotPassword_noAuth_returns401() throws Exception {
+    @DisplayName("POST /forgot-password: no auth → 200")
+    void forgotPassword_noAuth_isAllowed() throws Exception {
         mockMvc.perform(post("/api/v1/user/forgot-password")
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"test@example.com\"}"))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isOk());
     }
 
     @Test
-    @DisplayName("POST /reset-password: no auth → 401 Unauthorized (not in PUBLIC_PATHS)")
-    void resetPassword_noAuth_returns401() throws Exception {
+    @DisplayName("POST /reset-password: no auth → 200")
+    void resetPassword_noAuth_isAllowed() throws Exception {
         mockMvc.perform(post("/api/v1/user/reset-password")
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"resetToken\":\"tok\",\"newPassword\":\"P@ss1!\",\"confirmPassword\":\"P@ss1!\"}"))
-                .andExpect(status().isUnauthorized());
+                        .content("{\"resetToken\":\"tok\",\"newPassword\":\"NewP@ssw0rd1\",\"confirmPassword\":\"NewP@ssw0rd1\"}"))
+                .andExpect(status().isOk());
     }
 
     @Test
-    @DisplayName("POST /refresh-token: no auth → 401 Unauthorized (not in PUBLIC_PATHS)")
-    void refreshToken_noAuth_returns401() throws Exception {
+    @DisplayName("POST /refresh-token: no access token → 200")
+    void refreshToken_noAccessToken_isAllowed() throws Exception {
         mockMvc.perform(post("/api/v1/user/refresh-token")
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"refreshToken\":\"some-token\"}"))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isOk());
     }
 
     // ─── CORS pre-flight (OPTIONS) ────────────────────────────────────────────

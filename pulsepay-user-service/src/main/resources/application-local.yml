@@ -1,8 +1,8 @@
 spring:
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/pulsepay_user_db?sslmode=require}
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/pulsepay_user_db}
     username: ${DB_USERNAME:postgres}
-    password: ${DB_PASSWORD:8tVc1vSvQxMETD5Qd9L86QzE}
+    password: ${DB_PASSWORD:09g81a0505}
     driver-class-name: org.postgresql.Driver
     hikari:
       connection-timeout: 20000
@@ -13,8 +13,8 @@ spring:
       max-lifetime: 1200000
   jpa:
     hibernate:
-      ddl-auto: ${DDL_AUTO:create}
-    show-sql: true
+      ddl-auto: ${DDL_AUTO:validate}
+    show-sql: false
     properties:
       hibernate:
         dialect: org.hibernate.dialect.PostgreSQLDialect
@@ -46,26 +46,37 @@ spring:
           min-idle: 1
           max-wait: 1000ms
 
+  mail:
+    host: ${SMTP_HOST:smtp.gmail.com}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USERNAME:mhari.dropbox@gmail.com}
+    password: ${SMTP_PASSWORD:urucuibkysjfhhas}
+    from: ${SMTP_FROM:noreply@pulsepay.com}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+          connectiontimeout: 5000
+          timeout: 5000
+
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:pkc-56d1g.eastus.azure.confluent.cloud:9092}
     consumer:
       group-id: pulsepay-user-svc-group
-    topics:
-      user-events: ${KAFKA_TOPIC_USER_EVENTS:user.events}
     properties:
       sasl.mechanism: ${KAFKA_SASL_MECHANISM:PLAIN}
       security.protocol: ${KAFKA_SECURITY_PROTOCOL:SASL_SSL}
     sasl:
       username: ${KAFKA_API_KEY:TO6AB2CRKUMRSM72}
-      password: ${KAFKA_API_SECRET:cfltIMdtENGc0yKcSt6TEfS99Y8S4DbfepgqJN6867sgo+5Urb6/Q7UhvRtlx1Xw}}
+      password: ${KAFKA_API_SECRET:cfltIMdtENGc0yKcSt6TEfS99Y8S4DbfepgqJN6867sgo+5Urb6/Q7UhvRtlx1Xw}
     producer:
       max-block-ms: 10000
       request-timeout-ms: 30000
       delivery-timeout-ms: 120000
       retries: 5
-    admin:
-      fail-fast: false
-    
+
 jwt:
   secret: ${JWT_SECRET:dGVzdC1kZXYtand0LXNlY3JldC1rZXktZm9yLWxvY2FsLWRldmVsb3BtZW50LW9ubHk=}
   issuer: pulsepay-user-service
@@ -73,9 +84,12 @@ jwt:
     expiration: 86400000
   refresh-token:
     expiration: 604800000
+  blacklist-grace-seconds: ${JWT_BLACKLIST_GRACE_SECONDS:60}
 
 otp:
-  ttl-seconds: 300
+  ttl-seconds: ${OTP_TTL_SECONDS:300}
+  email-ttl-seconds: ${EMAIL_OTP_TTL_SECONDS:300}
+  verified-session-ttl-seconds: ${OTP_VERIFIED_SESSION_TTL_SECONDS:120}
   rate-limit-window: 60
   max-attempts: 3
 
@@ -89,14 +103,15 @@ app:
 twilio:
   account-sid: ${TWILIO_ACCOUNT_SID:ACaba9ca9e4755fd1cc495be5d97133223}
   auth-token: ${TWILIO_AUTH_TOKEN:933a633dc2369998f980fa612cc670b7}
-  verify:
-    service-sid: ${TWILIO_SERVICE_SID:VA498636857bd246a19ff7c8f91dac2ed5}
+  messaging-service-sid: ${TWILIO_SERVICE_SID:MGf826aacd809ec5dd3437e1961da311c1}
+  from-number: ${TWILIO_FROM_NUMBER:+14633095246}
   mock-enabled: false
 
-eureka:
-  client:
-    service-url:
-      defaultZone: ${EUREKA_CLIENT_SVC_URL:http://eurekauser:eurekapass@localhost:8761/eureka/}
+# Temporarily disabled for standalone testing.
+# eureka:
+#   client:
+#     service-url:
+#       defaultZone: ${EUREKA_CLIENT_SVC_URL:http://eurekauser:eurekapass@localhost:8761/eureka/}
 
 
 resilience4j:
@@ -116,7 +131,7 @@ resilience4j:
     instances:
       downstream:
         base-config: default
-      twilio-verify:
+      twilio-sms:
         base-config: default
         ignore-exceptions:
           - com.pulsepay.user.exception.OtpException

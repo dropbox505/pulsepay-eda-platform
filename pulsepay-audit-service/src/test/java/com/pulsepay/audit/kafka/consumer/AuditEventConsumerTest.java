@@ -102,6 +102,77 @@ class AuditEventConsumerTest {
     }
 
     @Test
+    void consumeUserEvents_login_success_creates_user_audit_entry() {
+        Map<String, Object> payload = Map.of(
+                "eventId", "EVT-USER-001",
+                "eventType", "USER_LOGIN_SUCCESS",
+                "eventVersion", 1,
+                "occurredAt", "2026-12-22T12:00:00Z");
+        ConsumerRecord<String, Object> record =
+                mockRecord("pulsepay.user.login.success", "USER-001", payload);
+        Acknowledgment ack = mock(Acknowledgment.class);
+
+        consumer.consumeUserEvents(record, ack);
+
+        ArgumentCaptor<AuditLog> captor = ArgumentCaptor.forClass(AuditLog.class);
+        verify(auditApplicationService).createAuditLog(captor.capture());
+        assertThat(captor.getValue().getAggregateType()).isEqualTo("USER");
+        assertThat(captor.getValue().getEventType()).isEqualTo("USER_LOGIN_SUCCESS");
+        assertThat(captor.getValue().getAction()).isEqualTo("LOGIN_SUCCESS");
+        assertThat(captor.getValue().getActorType()).isEqualTo("CUSTOMER");
+        verify(ack).acknowledge();
+    }
+
+    @Test
+    void consumeUserEvents_duplicate_event_is_not_persisted_twice() {
+        Map<String, Object> payload = Map.of(
+                "eventId", "EVT-USER-DUP",
+                "eventType", "USER_LOGIN_FAILED");
+        ConsumerRecord<String, Object> record =
+                mockRecord("pulsepay.user.login.failed", "USER-001", payload);
+        Acknowledgment ack = mock(Acknowledgment.class);
+        when(stringRedisTemplate.hasKey(
+                "audit:processed:pulsepay.user.login.failed:EVT-USER-DUP")).thenReturn(true);
+
+        consumer.consumeUserEvents(record, ack);
+
+        verify(auditApplicationService, never()).createAuditLog(any());
+        verify(ack).acknowledge();
+    }
+
+    @Test
+    void consumeUserEvents_missing_event_id_fails_without_acknowledging() {
+        ConsumerRecord<String, Object> record = mockRecord(
+                "pulsepay.user.login.success", "USER-001", Map.of("eventType", "USER_LOGIN_SUCCESS"));
+        Acknowledgment ack = mock(Acknowledgment.class);
+
+        assertThatThrownBy(() -> consumer.consumeUserEvents(record, ack))
+                .isInstanceOf(RuntimeException.class)
+                .hasMessage("Failed to process audit record");
+
+        verify(auditApplicationService, never()).createAuditLog(any());
+        verify(ack, never()).acknowledge();
+    }
+
+    @Test
+    void consumeLegacyUserEvents_drains_old_shared_topic() {
+        Map<String, Object> legacyPayload = Map.of(
+                "userId", "USER-LEGACY",
+                "loginMethod", "PASSWORD",
+                "loginAt", "2026-12-22T12:00:00Z");
+        ConsumerRecord<String, Object> record = mockRecord("user.events", "USER-LEGACY", legacyPayload);
+        Acknowledgment ack = mock(Acknowledgment.class);
+
+        consumer.consumeLegacyUserEvents(record, ack);
+
+        ArgumentCaptor<AuditLog> captor = ArgumentCaptor.forClass(AuditLog.class);
+        verify(auditApplicationService).createAuditLog(captor.capture());
+        assertThat(captor.getValue().getAction()).isEqualTo("LOGIN_SUCCESS");
+        assertThat(captor.getValue().getActorType()).isEqualTo("CUSTOMER");
+        verify(ack).acknowledge();
+    }
+
+    @Test
     void consumeFraudEvents_creates_audit_with_fraud_type() {
         Map<String, Object> payload = Map.of("eventId", "EVT-FRAUD-001");
         ConsumerRecord<String, Object> record = mockRecord("pulsepay.account.fraud.checked", "EVT-FRAUD-001", payload);

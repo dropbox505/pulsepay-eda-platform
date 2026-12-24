@@ -205,7 +205,7 @@ server:
 jwt:
   secret: ${JWT_SECRET}  # Symmetric key — same key signs and verifies
 ```
-**Risk:** Symmetric signing means any service that can verify tokens can also forge them. If any microservice is compromised, the attacker can mint tokens for any user. RSA (RS256) or ECDSA (ES256) asymmetric keys are required at JPMorgan/PayPal level — services have only the public key to verify; only auth-service has the private key to sign.
+**Risk:** Symmetric signing means any service that can verify tokens can also forge them. If any microservice is compromised, the attacker can mint tokens for any user. RSA (RS256) or ECDSA (ES256) asymmetric keys are required at JPMorgan/PayPal level — services have only the public key to verify; User-Service owns the authentication function and would hold the private key to sign.
 
 #### HIGH — No Service-to-Service Authentication (No mTLS)
 Services communicate over plain HTTP with no mutual TLS. A compromised service can call any other service with no authentication. The fraud-service could be called directly bypassing the gateway's JWT filter.
@@ -246,7 +246,7 @@ JWT refresh tokens (7-day TTL) with no revocation infrastructure. If a refresh t
 
 1. Lock down account-service actuator to `health,info,metrics` immediately
 2. Remove `server.error.include-message: always` from account-service
-3. Migrate JWT from HS256 to RS256 (generate RSA key pair; auth-service holds private key)
+3. Migrate JWT from HS256 to RS256 (generate RSA key pair; User-Service holds private key)
 4. Add Spring Security to all backend services (not just the gateway) to validate JWT
 5. Implement mTLS between services using Istio or Spring's `RestTemplate` client certificates
 6. Add token revocation (Redis blocklist for logged-out tokens)

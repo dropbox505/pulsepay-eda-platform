@@ -539,46 +539,52 @@ public class AnalyticsEventConsumer {
     }
 
     // =========================================================================
-    //  9. Auth events — AUTH_LOGIN_SUCCESS, AUTH_LOGIN_FAILED, AUTH_SUSPICIOUS_ACTIVITY
+    //  9. User login and security events
     // =========================================================================
 
     @Transactional
     @KafkaListener(
             topics = {
-                KafkaTopics.AUTH_LOGIN_SUCCESS,
-                KafkaTopics.AUTH_LOGIN_FAILED,
-                KafkaTopics.AUTH_SUSPICIOUS_ACTIVITY
+                "${spring.kafka.topics.user.login-success:pulsepay.user.login.success}",
+                "${spring.kafka.topics.user.login-failed:pulsepay.user.login.failed}",
+                "${spring.kafka.topics.user.suspicious-activity:pulsepay.user.suspicious.activity}"
             },
-            groupId = "analytics-svc-auth-group",
+            groupId = "analytics-svc-user-group",
             containerFactory = "kafkaListenerContainerFactory"
     )
-    /** Consumes auth login-success, login-failed, and suspicious-activity events to update login counters and recalculate the login success rate. */
-    public void consumeAuthEvents(ConsumerRecord<String, Object> record) {
+    /** Consumes user login and suspicious-activity events to update daily counters. */
+    public void consumeUserEvents(ConsumerRecord<String, Object> record) {
         String topic = record.topic();
         try {
             String eventId = extractGenericField(record.value(), "eventId");
+            String eventType = extractGenericField(record.value(), "eventType");
+            if (eventId == null || eventId.startsWith("unknown-")
+                    || eventType == null || eventType.startsWith("unknown-")) {
+                throw new IllegalArgumentException("User event is missing valid event metadata");
+            }
             String redisKey = REDIS_PROCESSED_KEY_PREFIX + eventId;
             if (Boolean.TRUE.equals(stringRedisTemplate.hasKey(redisKey))) {
                 log.info("Event {} already processed, skipping", eventId);
                 return;
             }
-            stringRedisTemplate.opsForValue().set(redisKey, "1", IDEMPOTENCY_TTL_HOURS, TimeUnit.HOURS);
 
             LocalDate today = LocalDate.now();
             AccountAnalytics analytics = getOrCreateAnalytics(today);
 
-            if (KafkaTopics.AUTH_LOGIN_SUCCESS.equals(topic)) {
+            if ("USER_LOGIN_SUCCESS".equals(eventType)) {
                 long current = analytics.getTotalLogins() != null
                         ? analytics.getTotalLogins() : 0L;
                 analytics.setTotalLogins(current + 1);
-            } else if (KafkaTopics.AUTH_LOGIN_FAILED.equals(topic)) {
+            } else if ("USER_LOGIN_FAILED".equals(eventType)) {
                 long current = analytics.getTotalLoginsFailed() != null
                         ? analytics.getTotalLoginsFailed() : 0L;
                 analytics.setTotalLoginsFailed(current + 1);
-            } else if (KafkaTopics.AUTH_SUSPICIOUS_ACTIVITY.equals(topic)) {
+            } else if ("USER_SUSPICIOUS_ACTIVITY".equals(eventType)) {
                 long current = analytics.getTotalSuspiciousActivities() != null
                         ? analytics.getTotalSuspiciousActivities() : 0L;
                 analytics.setTotalSuspiciousActivities(current + 1);
+            } else {
+                throw new IllegalArgumentException("Unsupported user event type: " + eventType);
             }
 
             // Recalculate login success rate
@@ -590,10 +596,12 @@ public class AnalyticsEventConsumer {
             analytics.setLoginSuccessRate(successRate);
 
             accountAnalyticsRepository.save(analytics);
-            log.info("Auth event processed: topic={}, loginSuccessRate={}%",
+            stringRedisTemplate.opsForValue().set(redisKey, "1", IDEMPOTENCY_TTL_HOURS, TimeUnit.HOURS);
+            log.info("User event processed: topic={}, loginSuccessRate={}%",
                     topic, String.format("%.2f", successRate));
         } catch (Exception e) {
-            log.error("Error processing auth event from topic {}: {}", topic, e.getMessage(), e);
+            log.error("Error processing user event from topic {}: {}", topic, e.getMessage(), e);
+            throw new IllegalStateException("Failed to process user event from topic " + topic, e);
         }
     }
 

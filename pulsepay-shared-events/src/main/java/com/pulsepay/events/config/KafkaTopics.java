@@ -1,7 +1,7 @@
 package com.pulsepay.events.config;
 
 /**
- * Central registry of all Kafka topic name constants (28 primary + 28 DLT) used across the PulsePay Banking EDA Platform.
+ * Central registry of Kafka topic names used across the PulsePay Banking EDA Platform.
  *
  * @author hamaridi
  * @date 11-12-2026
@@ -14,11 +14,19 @@ public final class KafkaTopics {
     }
     
     // =========================================================================
-    //  USER DOMAIN (5 topics)
+    //  USER DOMAIN (7 topics)
     //  Published by: user-service
     // =========================================================================
-    public static final String USER_CREATED = "pulsepay.user.created";
-    
+    public static final String USER_REGISTERED = "pulsepay.user.registered";
+    public static final String USER_UPDATED = "pulsepay.user.updated";
+    public static final String USER_LOGIN_SUCCESS = "pulsepay.user.login.success";
+    public static final String USER_LOGIN_FAILED = "pulsepay.user.login.failed";
+    public static final String USER_SUSPICIOUS_ACTIVITY = "pulsepay.user.suspicious.activity";
+    public static final String USER_LOGOUT = "pulsepay.user.logout";
+    public static final String USER_PASSWORD_RESET_REQUESTED = "pulsepay.user.password.reset.requested";
+
+    /** Temporary compatibility topic for draining pre-migration user events; not used by current producers. */
+    public static final String LEGACY_USER_EVENTS = "user.events";
 
     // =========================================================================
     //  ACCOUNT DOMAIN (5 topics)
@@ -56,7 +64,7 @@ public final class KafkaTopics {
     /** Published by customer-service. Partitions: 3 */
     public static final String CUSTOMER_LOGIN = "pulsepay.customer.login";
 
-    /** Published by customer-service / auth-service. Partitions: 3 */
+    /** Published by customer-service. Partitions: 3 */
     public static final String CUSTOMER_OTP_SENT = "pulsepay.customer.otp.sent";
 
     // =========================================================================
@@ -125,18 +133,9 @@ public final class KafkaTopics {
     public static final String NOTIFICATION_ACCOUNT = "pulsepay.notifications.account";
 
     // =========================================================================
-    //  SECURITY / AUTH DOMAIN (3 topics)
-    //  Published by: auth-service
+    //  USER SECURITY EVENTS (published by user-service)
+    //  Published by: user-service
     // =========================================================================
-
-    /** Published by auth-service. Partitions: 3 */
-    public static final String AUTH_LOGIN_SUCCESS = "pulsepay.auth.login.success";
-
-    /** Published by auth-service. Partitions: 3 */
-    public static final String AUTH_LOGIN_FAILED = "pulsepay.auth.login.failed";
-
-    /** Published by auth-service. Partitions: 3 */
-    public static final String AUTH_SUSPICIOUS_ACTIVITY = "pulsepay.auth.suspicious.activity";
 
     // =========================================================================
     //  SAGA / ORCHESTRATION DOMAIN (2 topics)
@@ -157,7 +156,7 @@ public final class KafkaTopics {
     public static final String DLT_SUFFIX = ".DLT";
 
     // =========================================================================
-    //  DEAD-LETTER TOPICS (28 DLTs – 1 partition, 30-day retention)
+    //  DEAD-LETTER TOPICS (1 partition, 30-day retention)
     //  Spring Kafka's DeadLetterPublishingRecoverer appends ".DLT" by convention.
     // =========================================================================
 
@@ -196,10 +195,15 @@ public final class KafkaTopics {
     public static final String NOTIFICATION_DELIVERED_DLT          = NOTIFICATION_DELIVERED + DLT_SUFFIX;
     public static final String NOTIFICATION_FAILED_DLT             = NOTIFICATION_FAILED + DLT_SUFFIX;
 
-    // Auth domain DLTs
-    public static final String AUTH_LOGIN_SUCCESS_DLT              = AUTH_LOGIN_SUCCESS + DLT_SUFFIX;
-    public static final String AUTH_LOGIN_FAILED_DLT               = AUTH_LOGIN_FAILED + DLT_SUFFIX;
-    public static final String AUTH_SUSPICIOUS_ACTIVITY_DLT        = AUTH_SUSPICIOUS_ACTIVITY + DLT_SUFFIX;
+    // User domain DLTs
+    public static final String USER_REGISTERED_DLT                  = USER_REGISTERED + DLT_SUFFIX;
+    public static final String USER_UPDATED_DLT                     = USER_UPDATED + DLT_SUFFIX;
+    public static final String USER_LOGIN_SUCCESS_DLT               = USER_LOGIN_SUCCESS + DLT_SUFFIX;
+    public static final String USER_LOGIN_FAILED_DLT                = USER_LOGIN_FAILED + DLT_SUFFIX;
+    public static final String USER_SUSPICIOUS_ACTIVITY_DLT         = USER_SUSPICIOUS_ACTIVITY + DLT_SUFFIX;
+    public static final String USER_LOGOUT_DLT                      = USER_LOGOUT + DLT_SUFFIX;
+    public static final String USER_PASSWORD_RESET_REQUESTED_DLT    = USER_PASSWORD_RESET_REQUESTED + DLT_SUFFIX;
+    public static final String LEGACY_USER_EVENTS_DLT                = LEGACY_USER_EVENTS + DLT_SUFFIX;
 
     // Saga domain DLTs
     public static final String SAGA_ACCOUNT_OPENING_COMPLETED_DLT  = SAGA_ACCOUNT_OPENING_COMPLETED + DLT_SUFFIX;

@@ -1,12 +1,11 @@
 package com.pulsepay.gateway.config;
 
-import org.springframework.cloud.client.loadbalancer.LoadBalanced;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.reactive.function.client.WebClient;
 
 /**
- * Spring configuration that provides a load-balanced WebClient builder for service-to-service communication via Eureka.
+ * Spring configuration that provides a WebClient builder for direct service-to-service communication.
  *
  * @author hamaridi
  * @date 11-12-2026
@@ -14,10 +13,10 @@ import org.springframework.web.reactive.function.client.WebClient;
 @Configuration
 public class WebClientConfig {
 
-    /** Creates a load-balanced WebClient.Builder bean for reactive downstream service calls. */
+    /** Creates a WebClient.Builder for direct downstream service calls. */
     @Bean
-    @LoadBalanced
-    public WebClient.Builder lbWebClientBuilder() {
+    // @LoadBalanced
+    public WebClient.Builder webClientBuilder() {
         return WebClient.builder();
     }
 }

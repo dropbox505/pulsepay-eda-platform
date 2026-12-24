@@ -82,18 +82,7 @@ USER appuser
 ENV SPRING_PROFILES_ACTIVE=prod
 ENV SERVER_PORT=8088
 
-# JWT secret — MUST be injected from a K8s Secret at deploy time.
-# This placeholder prevents the service from starting with an empty secret.
-ENV JWT_SECRET=changeme-inject-from-k8s-secret
-ENV JWT_EXPIRY_MINUTES=15
-ENV REFRESH_TOKEN_EXPIRY_DAYS=7
-
-# bcrypt strength — higher = slower login (security vs UX trade-off).
-# 12 is a reasonable production value; above 14 may exceed HTTP timeouts.
-ENV BCRYPT_STRENGTH=12
-
-# Redis session TTL.
-ENV SESSION_TTL_MINUTES=60
+# Inject JWT_SECRET and all database, Redis, Kafka, and Twilio credentials at runtime.
 
 # ── JVM tuning — security-critical auth service ──────────────────────────────
 # java.security.egd=file:/dev/./urandom:

@@ -1,4 +1,15 @@
 spring:
+  kafka:
+    admin:
+      auto-create: false
+    topics:
+      user:
+        registered: ${KAFKA_TOPIC_USER_REGISTERED:pulsepay.user.registered}
+        login-success: ${KAFKA_TOPIC_USER_LOGIN_SUCCESS:pulsepay.user.login.success}
+        login-failed: ${KAFKA_TOPIC_USER_LOGIN_FAILED:pulsepay.user.login.failed}
+        suspicious-activity: ${KAFKA_TOPIC_USER_SUSPICIOUS_ACTIVITY:pulsepay.user.suspicious.activity}
+        logout: ${KAFKA_TOPIC_USER_LOGOUT:pulsepay.user.logout}
+        password-reset-requested: ${KAFKA_TOPIC_USER_PASSWORD_RESET_REQUESTED:pulsepay.user.password.reset.requested}
   threads:
     virtual:
       enabled: true
@@ -28,7 +39,7 @@ management:
         include: [health, info, metrics]
   endpoint:
     health:
-      show-details: always
+      show-details: never
   health:
     livenessstate:
       enabled: true
@@ -41,13 +52,14 @@ management:
 #    tracing:
 #      endpoint: ${ZIPKIN_TRACING_ENDPOINT:http://localhost:9411/api/v2/spans}
 
-eureka:
-  client:
-    register-with-eureka: true
-    fetch-registry: true
-  instance:
-    prefer-ip-address: true
-    instance-id: ${spring.application.name}:${server.port}
+# Temporarily disabled for standalone testing.
+# eureka:
+#   client:
+#     register-with-eureka: true
+#     fetch-registry: true
+#   instance:
+#     prefer-ip-address: true
+#     instance-id: ${spring.application.name}:${server.port}
     health-check-url-path: /actuator/health
 
 springdoc:

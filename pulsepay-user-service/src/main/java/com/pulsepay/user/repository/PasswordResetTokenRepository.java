@@ -18,8 +18,8 @@ import java.util.Optional;
  */
 @Repository
 public interface PasswordResetTokenRepository extends JpaRepository<PasswordResetToken, String> {
-    /** Finds a password reset token entity by its token string value. */
-    Optional<PasswordResetToken> findByToken(String token);
+    /** Finds a password reset token entity by the hash of its presented token. */
+    Optional<PasswordResetToken> findByTokenHash(String tokenHash);
 
     /** Marks all unused password reset tokens for the given user as used. */
     @Modifying

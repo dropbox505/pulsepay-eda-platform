@@ -1,7 +1,7 @@
 package com.pulsepay.gateway.controller;
 
+import com.pulsepay.gateway.config.DirectServiceUrls;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.core.io.buffer.DataBufferUtils;
 import org.springframework.http.HttpMethod;
@@ -11,7 +11,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.reactive.function.BodyInserters;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
@@ -20,7 +19,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 
 /**
- * Reverse proxy controller that forwards all {@code /api/v1/auth/**} requests to the account service via the load balancer.
+ * Reverse proxy controller that forwards all {@code /api/v1/auth/**} requests to the account service.
  *
  * @author hamaridi
  * @date 11-12-2026
@@ -29,14 +28,16 @@ import java.time.Duration;
 @RestController
 public class AuthProxyController {
 
-    private static final String ACCOUNT_SERVICE = "lb://pulsepay-account-service";
+    // private static final String ACCOUNT_SERVICE = "lb://pulsepay-account-service";
     private static final Duration TIMEOUT = Duration.ofSeconds(15);
 
-    private final WebClient.Builder lbWebClientBuilder;
+    private final WebClient.Builder webClientBuilder;
+    private final DirectServiceUrls directServiceUrls;
 
-    /** Constructs the AuthProxyController with a load-balanced WebClient builder. */
-    public AuthProxyController(@Qualifier("lbWebClientBuilder") WebClient.Builder lbWebClientBuilder) {
-        this.lbWebClientBuilder = lbWebClientBuilder;
+    /** Constructs the AuthProxyController with a direct WebClient builder. */
+    public AuthProxyController(WebClient.Builder webClientBuilder, DirectServiceUrls directServiceUrls) {
+        this.webClientBuilder = webClientBuilder;
+        this.directServiceUrls = directServiceUrls;
     }
 
     @RequestMapping(
@@ -49,6 +50,7 @@ public class AuthProxyController {
         String path = exchange.getRequest().getPath().pathWithinApplication().value();
         HttpMethod method = exchange.getRequest().getMethod();
         MediaType contentType = exchange.getRequest().getHeaders().getContentType();
+        String accountServiceUrl = directServiceUrls.baseUrl("pulsepay-account-service");
 
         log.debug("Auth proxy: {} {}", method, path);
 
@@ -64,17 +66,19 @@ public class AuthProxyController {
                     WebClient.RequestHeadersSpec<?> headersSpec;
 
                     if (!bodyStr.isEmpty()) {
-                        WebClient.RequestBodySpec spec = lbWebClientBuilder.build()
+                        WebClient.RequestBodySpec spec = webClientBuilder.build()
                                 .method(method)
-                                .uri(ACCOUNT_SERVICE + path);
+                                // Eureka URI disabled: .uri(ACCOUNT_SERVICE + path)
+                                .uri(accountServiceUrl + path);
                         if (contentType != null) {
                             spec = spec.contentType(contentType);
                         }
                         headersSpec = spec.bodyValue(bodyStr);
                     } else {
-                        headersSpec = lbWebClientBuilder.build()
+                        headersSpec = webClientBuilder.build()
                                 .method(method)
-                                .uri(ACCOUNT_SERVICE + path);
+                                // Eureka URI disabled: .uri(ACCOUNT_SERVICE + path)
+                                .uri(accountServiceUrl + path);
                     }
 
                     return headersSpec

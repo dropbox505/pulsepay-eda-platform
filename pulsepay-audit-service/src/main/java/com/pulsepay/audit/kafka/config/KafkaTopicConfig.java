@@ -3,13 +3,11 @@ package com.pulsepay.audit.kafka.config;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Kafka topic configuration placeholder; the audit service is a pure consumer and declares no owned topics.
+ * Kafka topic configuration placeholder for the audit service.
  *
- * @author hamaridi
- * @date 11-12-2026
+ * The audit service consumes topics owned by their respective producer services.
+ * It does not auto-create or declare those primary topics or their DLT topics.
  */
-// audit-service is a pure consumer — it owns no topics and publishes no events.
-// Topics it consumes are declared by their respective producer services.
 @Configuration
 public class KafkaTopicConfig {
 }

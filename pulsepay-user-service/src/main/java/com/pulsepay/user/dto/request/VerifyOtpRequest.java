@@ -1,5 +1,6 @@
 package com.pulsepay.user.dto.request;
 
+import com.pulsepay.user.constants.ValidationConstants;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.*;
 
@@ -11,14 +12,16 @@ import jakarta.validation.constraints.*;
  */
 @Schema(description = "Request to verify OTP and authenticate")
 public record VerifyOtpRequest(
-        @NotBlank(message = "Phone number is required")
-        @Pattern(regexp = "^\\+91[6-9]\\d{9}$", message = "Phone must be a valid Indian mobile number (e.g. +919876543210)")
-        @Schema(example = "+919876543210")
+        @NotBlank(message = ValidationConstants.PHONE_NUMBER_REQUIRED)
+        @Pattern(regexp = ValidationConstants.INDIAN_PHONE_NUMBER_PATTERN,
+                message = ValidationConstants.INVALID_PHONE_NUMBER)
+        @Schema(example = ValidationConstants.EXAMPLE_PHONE_NUMBER)
         String phoneNumber,
 
-        @NotBlank(message = "OTP code is required")
-        @Size(min = 4, max = 8)
-        @Pattern(regexp = "^\\d+$", message = "OTP must contain only digits")
-        @Schema(example = "123456")
+        @NotBlank(message = ValidationConstants.OTP_REQUIRED)
+        @Size(min = ValidationConstants.OTP_MIN_LENGTH, max = ValidationConstants.OTP_MAX_LENGTH)
+        @Pattern(regexp = ValidationConstants.OTP_DIGITS_PATTERN,
+                message = ValidationConstants.OTP_DIGITS_ONLY)
+        @Schema(example = ValidationConstants.EXAMPLE_OTP)
         String otpCode
 ) {}

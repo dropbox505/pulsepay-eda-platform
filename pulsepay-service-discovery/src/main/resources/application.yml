@@ -23,19 +23,20 @@ server:
     mime-types: application/json,text/plain
 
 
-eureka:
-  instance:
-    prefer-ip-address: false
-  server:
-    # Enable the Eureka dashboard
-    # Reduce wait times for development; tune for production
-    renewal-percent-threshold: 0.85
-    renewal-threshold-update-interval-ms: 15000
-    response-cache-update-interval-ms: 3000
-    response-cache-auto-expiration-in-seconds: 180
-    # Number of replicas (0 = standalone)
-    peer-eureka-nodes-update-interval-ms: 10000
-    wait-time-in-ms-when-sync-empty: 0
+# Eureka Server temporarily disabled for standalone testing.
+# eureka:
+#   instance:
+#     prefer-ip-address: false
+#   server:
+#     # Enable the Eureka dashboard
+#     # Reduce wait times for development; tune for production
+#     renewal-percent-threshold: 0.85
+#     renewal-threshold-update-interval-ms: 15000
+#     response-cache-update-interval-ms: 3000
+#     response-cache-auto-expiration-in-seconds: 180
+#     # Number of replicas (0 = standalone)
+#     peer-eureka-nodes-update-interval-ms: 10000
+#     wait-time-in-ms-when-sync-empty: 0
 
 management:
 #  tracing:
@@ -50,7 +51,7 @@ management:
         include: [health, info, metrics]
   endpoint:
     health:
-      show-details: always
+      show-details: never
   health:
     livenessstate:
       enabled: true

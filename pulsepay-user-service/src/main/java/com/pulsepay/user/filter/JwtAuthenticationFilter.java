@@ -1,5 +1,6 @@
 package com.pulsepay.user.filter;
 
+import com.pulsepay.user.constants.SecurityConstants;
 import com.pulsepay.user.service.AuthService;
 import com.pulsepay.user.service.JwtService;
 import io.jsonwebtoken.JwtException;
@@ -16,6 +17,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
+import org.springframework.http.HttpHeaders;
 import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -58,10 +60,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             String userId = jwtService.extractUserId(token);
             if (userId != null && SecurityContextHolder.getContext().getAuthentication() == null) {
                 UserDetails ud = userDetailsService.loadUserByUsername(userId);
-                UsernamePasswordAuthenticationToken auth =
-                        new UsernamePasswordAuthenticationToken(ud, null, ud.getAuthorities());
-                auth.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-                SecurityContextHolder.getContext().setAuthentication(auth);
+                if (ud.isEnabled() && ud.isAccountNonLocked()
+                        && ud.isAccountNonExpired() && ud.isCredentialsNonExpired()) {
+                    UsernamePasswordAuthenticationToken auth =
+                            new UsernamePasswordAuthenticationToken(ud, null, ud.getAuthorities());
+                    auth.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                    SecurityContextHolder.getContext().setAuthentication(auth);
+                }
             }
         } catch (JwtException e) {
             log.debug("JWT validation failed: {}", e.getMessage());
@@ -74,7 +79,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     /** Extracts the raw JWT string from the Authorization Bearer header, returning null if absent. */
     private String extractToken(HttpServletRequest request) {
-        String header = request.getHeader("Authorization");
-        return (StringUtils.hasText(header) && header.startsWith("Bearer ")) ? header.substring(7) : null;
+        String header = request.getHeader(HttpHeaders.AUTHORIZATION);
+        return (StringUtils.hasText(header) && header.startsWith(SecurityConstants.BEARER_PREFIX))
+                ? header.substring(SecurityConstants.BEARER_PREFIX.length())
+                : null;
     }
 }

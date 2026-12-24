@@ -42,6 +42,11 @@ public class KafkaConsumerConfig {
             .registerModule(new JavaTimeModule())
             .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
 
+    @Bean
+    public ObjectMapper objectMapper() {
+        return MAPPER.copy();
+    }
+
     @Value("${spring.kafka.bootstrap-servers}")
     private String bootstrapServers;
 

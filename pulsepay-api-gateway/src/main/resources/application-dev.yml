@@ -17,44 +17,54 @@ spring:
       server:
         webflux:
           routes:
-            - id: auth-service
-              uri: lb://pulsepay-user-service
+            - id: user-service
+              # Eureka URI disabled: lb://pulsepay-user-service
+              uri: ${pulsepay.services.user.url:http://localhost:8088}
               predicates:
                 - Path=/api/v1/auth/**
             - id: account-service
-              uri: lb://pulsepay-account-service
+              # Eureka URI disabled: lb://pulsepay-account-service
+              uri: ${pulsepay.services.account.url:http://localhost:8081}
               predicates:
                 - Path=/api/v1/accounts/**
             - id: kyc-service
-              uri: lb://pulsepay-kyc-service
+              # Eureka URI disabled: lb://pulsepay-kyc-service
+              uri: ${pulsepay.services.kyc.url:http://localhost:8082}
               predicates:
                 - Path=/api/v1/kyc/**
             - id: notification-service
-              uri: lb://pulsepay-notification-service
+              # Eureka URI disabled: lb://pulsepay-notification-service
+              uri: ${pulsepay.services.notification.url:http://localhost:8083}
               predicates:
                 - Path=/api/v1/notifications/**
             - id: fraud-service
-              uri: lb://pulsepay-fraud-service
+              # Eureka URI disabled: lb://pulsepay-fraud-service
+              uri: ${pulsepay.services.fraud.url:http://localhost:8084}
               predicates:
                 - Path=/api/v1/fraud/**
             - id: audit-service
-              uri: lb://pulsepay-audit-service
+              # Eureka URI disabled: lb://pulsepay-audit-service
+              uri: ${pulsepay.services.audit.url:http://localhost:8085}
               predicates:
                 - Path=/api/v1/audit/**
             - id: analytics-service
-              uri: lb://pulsepay-analytics-service
+              # Eureka URI disabled: lb://pulsepay-analytics-service
+              uri: ${pulsepay.services.analytics.url:http://localhost:8086}
               predicates:
                 - Path=/api/v1/analytics/**
             - id: transaction-service
-              uri: lb://pulsepay-transaction-service
+              # Eureka URI disabled: lb://pulsepay-transaction-service
+              uri: ${pulsepay.services.transaction.url:http://localhost:8087}
               predicates:
                 - Path=/api/v1/transactions/**
             - id: user-service
-              uri: lb://pulsepay-user-service
+              # Eureka URI disabled: lb://pulsepay-user-service
+              uri: ${pulsepay.services.user.url:http://localhost:8088}
               predicates:
                 - Path=/api/v1/users/**
             - id: user-service-welcome
-              uri: lb://pulsepay-user-service
+              # Eureka URI disabled: lb://pulsepay-user-service
+              uri: ${pulsepay.services.user.url:http://localhost:8088}
               predicates:
                 - Path=/api/v1/user/welcome
       globalcors:
@@ -92,14 +102,15 @@ management:
     health:
       show-details: when-authorized
 
-eureka:
-  client:
-    service-url:
-      defaultZone: ${EUREKA_CLIENT_SERVICEURL_DEFAULTZONE}
-    fetch-registry: true
-    register-with-eureka: true
-  instance:
-    prefer-ip-address: true
+# Temporarily disabled for standalone testing.
+# eureka:
+#   client:
+#     service-url:
+#       defaultZone: ${EUREKA_CLIENT_SERVICEURL_DEFAULTZONE}
+#     fetch-registry: true
+#     register-with-eureka: true
+#   instance:
+#     prefer-ip-address: true
 
 
 # Resilience policies for downstream service routes.

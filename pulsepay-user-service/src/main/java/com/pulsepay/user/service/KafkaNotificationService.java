@@ -1,21 +1,28 @@
 package com.pulsepay.user.service;
 
-import com.pulsepay.user.event.PasswordResetEvent;
-import com.pulsepay.user.event.UserLoginEvent;
+import java.util.concurrent.ExecutionException;
+
+import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.stereotype.Service;
+
+import com.pulsepay.events.config.KafkaTopics;
+import com.pulsepay.user.constants.ApiMessages;
+import com.pulsepay.user.constants.ResilienceConstants;
+import com.pulsepay.user.event.UserDomainEvent;
+import com.pulsepay.user.event.UserLoginFailedEvent;
+import com.pulsepay.user.event.UserLoginSuccessEvent;
 import com.pulsepay.user.event.UserLogoutEvent;
+import com.pulsepay.user.event.UserPasswordResetRequestedEvent;
 import com.pulsepay.user.event.UserRegisteredEvent;
+import com.pulsepay.user.event.UserSuspiciousActivityEvent;
+import com.pulsepay.user.event.UserUpdatedEvent;
+
 import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.kafka.core.KafkaTemplate;
-import org.springframework.kafka.support.SendResult;
-import org.springframework.stereotype.Service;
-
-import java.util.concurrent.CompletableFuture;
 
 /**
- * Kafka producer service that publishes user lifecycle events to the user-events topic.
+ * Kafka producer service that publishes user lifecycle events to their domain topics.
  *
  * @author hamaridi
  * @date 11-12-2026
@@ -27,43 +34,67 @@ public class KafkaNotificationService {
 
     private final KafkaTemplate<Object, Object> kafkaTemplate;
 
-    @Value("${spring.kafka.topics.user-events}")
-    private String userEventsTopic;
 
-    /** Publishes a USER_REGISTERED event to the user-events Kafka topic. */
-    @CircuitBreaker(name = "downstream")
-    public CompletableFuture<SendResult<Object, Object>> publishUserRegistered(UserRegisteredEvent event) {
-        return send(UserRegisteredEvent.EVENT_TYPE, event.userId(), event);
+    /** Publishes a USER_REGISTERED event to its Kafka topic. */
+    @CircuitBreaker(name = ResilienceConstants.DOWNSTREAM_CIRCUIT_BREAKER)
+    public void publishUserRegistered(UserRegisteredEvent event) {
+        send(KafkaTopics.USER_REGISTERED, event.userId(), event);
     }
 
-    /** Publishes a PASSWORD_RESET_REQUESTED event to the user-events Kafka topic. */
-    @CircuitBreaker(name = "downstream")
-    public CompletableFuture<SendResult<Object, Object>> publishPasswordReset(PasswordResetEvent event) {
-        return send(PasswordResetEvent.EVENT_TYPE, event.userId(), event);
+    @CircuitBreaker(name = ResilienceConstants.DOWNSTREAM_CIRCUIT_BREAKER)
+    public void publishUserUpdated(UserUpdatedEvent event) {
+        send(KafkaTopics.USER_UPDATED, event.userId(), event);
     }
 
-    /** Publishes a USER_LOGIN event to the user-events Kafka topic. */
-    @CircuitBreaker(name = "downstream")
-    public CompletableFuture<SendResult<Object, Object>> publishUserLogin(UserLoginEvent event) {
-        return send(UserLoginEvent.EVENT_TYPE, event.userId(), event);
+    /** Publishes a PASSWORD_RESET_REQUESTED event to its Kafka topic. */
+    @CircuitBreaker(name = ResilienceConstants.DOWNSTREAM_CIRCUIT_BREAKER)
+    public void publishPasswordReset(UserPasswordResetRequestedEvent event) {
+        send(KafkaTopics.USER_PASSWORD_RESET_REQUESTED, event.userId(), event);
     }
 
-    /** Publishes a USER_LOGOUT event to the user-events Kafka topic. */
-    @CircuitBreaker(name = "downstream")
-    public CompletableFuture<SendResult<Object, Object>> publishUserLogout(UserLogoutEvent event) {
-        return send(UserLogoutEvent.EVENT_TYPE, event.userId(), event);
+    /** Publishes a successful login event to its Kafka topic. */
+    @CircuitBreaker(name = ResilienceConstants.DOWNSTREAM_CIRCUIT_BREAKER)
+    public void publishUserLoginSuccess(UserLoginSuccessEvent event) {
+        send(KafkaTopics.USER_LOGIN_SUCCESS, event.userId(), event);
     }
 
-    /** Sends a payload to the user-events topic using the given key and logs the result or failure. */
-    private CompletableFuture<SendResult<Object, Object>> send(String eventType, String key, Object payload) {
-        return kafkaTemplate.send(userEventsTopic, key, payload)
-                .whenComplete((result, ex) -> {
-                    if (ex == null) {
-                        log.debug("Event {} published offset={}", eventType,
-                                result.getRecordMetadata().offset());
-                    } else {
-                        log.error("Failed to publish event {}: {}", eventType, ex.getMessage(), ex);
-                    }
-                });
+    /** Publishes a USER_LOGOUT event to its Kafka topic. */
+    @CircuitBreaker(name = ResilienceConstants.DOWNSTREAM_CIRCUIT_BREAKER)
+    public void publishUserLogout(UserLogoutEvent event) {
+        send(KafkaTopics.USER_LOGOUT, event.userId(), event);
     }
+
+    /** Publishes a failed login event to its Kafka topic. */
+    @CircuitBreaker(name = ResilienceConstants.DOWNSTREAM_CIRCUIT_BREAKER)
+    public void publishUserLoginFailed(UserLoginFailedEvent event) {
+        String key = event.userId() != null ? event.userId() : event.email();
+        send(KafkaTopics.USER_LOGIN_FAILED, key, event);
+    }
+
+    /** Publishes suspicious user activity to its Kafka topic. */
+    @CircuitBreaker(name = ResilienceConstants.DOWNSTREAM_CIRCUIT_BREAKER)
+    public void publishUserSuspiciousActivity(UserSuspiciousActivityEvent event) {
+        String key = event.userId() != null ? event.userId() : event.email();
+        send(KafkaTopics.USER_SUSPICIOUS_ACTIVITY, key, event);
+    }
+
+    /** Sends a user event to its configured topic and logs the result or failure. */
+    private void send(
+            String topic, String key, UserDomainEvent event) {
+        try {
+            var result = kafkaTemplate.send(topic, key, event).get();
+            log.debug("Event {} published topic={} offset={}", event.eventType(), topic,
+                    result.getRecordMetadata().offset());
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(
+                    ApiMessages.KAFKA_PUBLISH_INTERRUPTED.formatted(event.eventType(), topic), ex);
+        } catch (ExecutionException ex) {
+            log.error("Failed to publish event {} to topic {}: {}",
+                    event.eventType(), topic, ex.getCause().getMessage(), ex.getCause());
+            throw new IllegalStateException(
+                    ApiMessages.KAFKA_PUBLISH_FAILED.formatted(event.eventType(), topic), ex.getCause());
+        }
+    }
+
 }

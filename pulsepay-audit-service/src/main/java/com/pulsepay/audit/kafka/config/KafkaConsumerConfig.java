@@ -9,7 +9,6 @@ import com.pulsepay.audit.events.KycCompletedEvent;
 import com.pulsepay.audit.events.NotificationRequestedEvent;
 
 import lombok.extern.slf4j.Slf4j;
-import org.apache.kafka.clients.admin.AdminClientConfig;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.common.errors.SerializationException;
@@ -71,9 +70,6 @@ public class KafkaConsumerConfig {
 
     @Value("${spring.kafka.properties.sasl.jaas.config:}")
     private String saslJaasConfigFallback;
-
-    @Value("${spring.kafka.admin.fail-fast:false}")
-    private boolean adminFailFast;
 
     @Value("${spring.kafka.producer.max-block-ms:30000}")
     private int producerMaxBlockMs;
@@ -137,24 +133,6 @@ public class KafkaConsumerConfig {
         KafkaTemplate<String, Object> template = new KafkaTemplate<>(producerFactory);
         template.setObservationEnabled(true);
         return template;
-    }
-
-    // =========================================================================
-    // Admin
-    // =========================================================================
-
-    /** Registers a KafkaAdmin bean for topic introspection; configured to not fail fast when the broker is unavailable. */
-    @Bean
-    public KafkaAdmin kafkaAdmin() {
-        Map<String, Object> props = new HashMap<>();
-        props.put(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
-        props.put(AdminClientConfig.CLIENT_ID_CONFIG, applicationName + "-admin");
-        props.put(AdminClientConfig.REQUEST_TIMEOUT_MS_CONFIG, 30000);
-        props.put(AdminClientConfig.RETRIES_CONFIG, 5);
-        props.putAll(buildSecurityProps());
-        KafkaAdmin admin = new KafkaAdmin(props);
-        admin.setFatalIfBrokerNotAvailable(adminFailFast);
-        return admin;
     }
 
     // =========================================================================
@@ -325,7 +303,9 @@ public class KafkaConsumerConfig {
                 (record, ex) -> {
                     log.error("Publishing failed record to DLT. Topic: {}, Partition: {}, Offset: {}, Error: {}",
                             record.topic(), record.partition(), record.offset(), ex.getMessage());
-                    return new org.apache.kafka.common.TopicPartition(record.topic() + ".DLT", record.partition());
+                    // Every PulsePay DLT has one partition. Publishing to the source partition
+                    // is invalid once the source topic has more than one partition.
+                    return new org.apache.kafka.common.TopicPartition(record.topic() + ".DLT", 0);
                 });
 
         DefaultErrorHandler errorHandler = new DefaultErrorHandler(recoverer, backOff);

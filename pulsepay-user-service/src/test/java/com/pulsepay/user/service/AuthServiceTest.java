@@ -1,5 +1,6 @@
 package com.pulsepay.user.service;
 
+import com.pulsepay.user.constants.RedisKeyPrefixes;
 import com.pulsepay.user.dto.request.*;
 import com.pulsepay.user.dto.response.AuthResponse;
 import com.pulsepay.user.dto.response.OtpSentResponse;
@@ -23,8 +24,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -39,6 +40,7 @@ class AuthServiceTest {
     @Mock private JwtService jwtService;
     @Mock private RefreshTokenService refreshTokenService;
     @Mock private PasswordResetService passwordResetService;
+    @Mock private PasswordResetEmailDeliveryService passwordResetEmailDeliveryService;
     @Mock private KafkaNotificationService kafkaNotificationService;
     @Mock private PasswordEncoder passwordEncoder;
     @Mock private StringRedisTemplate redis;
@@ -47,12 +49,12 @@ class AuthServiceTest {
     @InjectMocks
     private AuthService authService;
 
-    private static final long ACCESS_TOKEN_EXPIRATION = 900_000L;
-    private static final String BLACKLIST_PREFIX = "token:blacklist:";
-
     @BeforeEach
     void setUp() {
-        ReflectionTestUtils.setField(authService, "accessTokenExpiration", ACCESS_TOKEN_EXPIRATION);
+        ReflectionTestUtils.setField(authService, "otpTtlSeconds", 300L);
+        ReflectionTestUtils.setField(authService, "passwordResetTokenExpiryMinutes", 60L);
+        ReflectionTestUtils.setField(authService, "passwordResetRateLimitSeconds", 60L);
+        ReflectionTestUtils.setField(authService, "blacklistGraceSeconds", 60L);
         lenient().when(redis.opsForValue()).thenReturn(valueOps);
     }
 
@@ -85,7 +87,7 @@ class AuthServiceTest {
     private PasswordResetToken buildPasswordResetToken(User user) {
         return PasswordResetToken.builder()
                 .id(UUID.randomUUID().toString())
-                .token(UUID.randomUUID().toString())
+                .tokenHash(UUID.randomUUID().toString())
                 .user(user)
                 .expiresAt(Instant.now().plusSeconds(3_600))
                 .used(false)
@@ -105,7 +107,7 @@ class AuthServiceTest {
         when(passwordEncoder.matches("P@ssw0rd!", user.getPasswordHash())).thenReturn(true);
         when(jwtService.generateAccessToken(user)).thenReturn("access-token-abc");
         when(refreshTokenService.create(user)).thenReturn(rt);
-        doReturn(CompletableFuture.completedFuture(null)).when(kafkaNotificationService).publishUserLogin(any());
+        doNothing().when(kafkaNotificationService).publishUserLoginSuccess(any());
 
         AuthResponse response = authService.login(req);
 
@@ -114,7 +116,7 @@ class AuthServiceTest {
         assertEquals(rt.getToken(), response.refreshToken());
         assertEquals(user.getId(), response.userId());
         assertEquals(user.getEmail(), response.email());
-        verify(kafkaNotificationService).publishUserLogin(any());
+        verify(kafkaNotificationService).publishUserLoginSuccess(any());
     }
 
     @Test
@@ -172,12 +174,13 @@ class AuthServiceTest {
         String jti = "jti-blacklist-test";
         User user = buildUser(UserStatus.ACTIVE);
 
-        when(userService.findByEmail("test@example.com")).thenReturn(user);
-        doReturn(CompletableFuture.completedFuture(null)).when(kafkaNotificationService).publishUserLogout(any());
+        when(userService.findOptionalById(user.getId())).thenReturn(Optional.of(user));
+        doNothing().when(kafkaNotificationService).publishUserLogout(any());
 
-        authService.logout(null, jti, "test@example.com");
+        authService.logout(null, jti, user.getId());
 
-        verify(valueOps).set(eq(BLACKLIST_PREFIX + jti), eq("1"), any(java.time.Duration.class));
+        verify(valueOps).set(eq(RedisKeyPrefixes.TOKEN_BLACKLIST + jti),
+                eq(RedisKeyPrefixes.TOKEN_BLACKLISTED_VALUE), any(java.time.Duration.class));
     }
 
     @Test
@@ -185,10 +188,10 @@ class AuthServiceTest {
     void logout_withoutJti_doesNotBlacklist() {
         User user = buildUser(UserStatus.ACTIVE);
 
-        when(userService.findByEmail("test@example.com")).thenReturn(user);
-        doReturn(CompletableFuture.completedFuture(null)).when(kafkaNotificationService).publishUserLogout(any());
+        when(userService.findOptionalById(user.getId())).thenReturn(Optional.of(user));
+        doNothing().when(kafkaNotificationService).publishUserLogout(any());
 
-        authService.logout(null, null, "test@example.com");
+        authService.logout(null, null, user.getId());
 
         verify(valueOps, never()).set(anyString(), anyString(), any(java.time.Duration.class));
     }
@@ -199,10 +202,10 @@ class AuthServiceTest {
         LogoutRequest req = new LogoutRequest("refresh-token-to-revoke");
         User user = buildUser(UserStatus.ACTIVE);
 
-        when(userService.findByEmail("test@example.com")).thenReturn(user);
-        doReturn(CompletableFuture.completedFuture(null)).when(kafkaNotificationService).publishUserLogout(any());
+        when(userService.findOptionalById(user.getId())).thenReturn(Optional.of(user));
+        doNothing().when(kafkaNotificationService).publishUserLogout(any());
 
-        authService.logout(req, null, "test@example.com");
+        authService.logout(req, null, user.getId());
 
         verify(refreshTokenService).revokeByToken("refresh-token-to-revoke");
     }
@@ -212,19 +215,29 @@ class AuthServiceTest {
     void logout_publishesKafkaEvent() {
         User user = buildUser(UserStatus.ACTIVE);
 
-        when(userService.findByEmail("test@example.com")).thenReturn(user);
-        doReturn(CompletableFuture.completedFuture(null)).when(kafkaNotificationService).publishUserLogout(any());
+        when(userService.findOptionalById(user.getId())).thenReturn(Optional.of(user));
+        doNothing().when(kafkaNotificationService).publishUserLogout(any());
 
-        authService.logout(null, "some-jti", "test@example.com");
+        authService.logout(null, "some-jti", user.getId());
 
         verify(kafkaNotificationService).publishUserLogout(
                 argThat(e -> "test@example.com".equals(e.email()) && "SINGLE".equals(e.logoutMethod())));
     }
 
     @Test
-    @DisplayName("logout: null email → no Kafka event published")
-    void logout_nullEmail_noKafkaEvent() {
+    @DisplayName("logout: null user ID → no Kafka event published")
+    void logout_nullUserId_noKafkaEvent() {
         authService.logout(null, null, null);
+        verify(kafkaNotificationService, never()).publishUserLogout(any());
+    }
+
+    @Test
+    @DisplayName("logout: user missing → completes without publishing an event")
+    void logout_userMissing_doesNotPublishEvent() {
+        when(userService.findOptionalById("missing-user")).thenReturn(Optional.empty());
+
+        assertDoesNotThrow(() -> authService.logout(null, null, "missing-user"));
+
         verify(kafkaNotificationService, never()).publishUserLogout(any());
     }
 
@@ -236,12 +249,13 @@ class AuthServiceTest {
         User user = buildUser(UserStatus.ACTIVE);
         String jti = "jti-all-devices";
 
-        when(userService.findByEmail("test@example.com")).thenReturn(user);
-        doReturn(CompletableFuture.completedFuture(null)).when(kafkaNotificationService).publishUserLogout(any());
+        when(userService.findById(user.getId())).thenReturn(user);
+        doNothing().when(kafkaNotificationService).publishUserLogout(any());
 
-        authService.logoutAll("test@example.com", jti);
+        authService.logoutAll(user.getId(), jti);
 
-        verify(valueOps).set(eq(BLACKLIST_PREFIX + jti), eq("1"), any(java.time.Duration.class));
+        verify(valueOps).set(eq(RedisKeyPrefixes.TOKEN_BLACKLIST + jti),
+                eq(RedisKeyPrefixes.TOKEN_BLACKLISTED_VALUE), any(java.time.Duration.class));
         verify(refreshTokenService).revokeAllByUser(user);
         verify(kafkaNotificationService).publishUserLogout(
                 argThat(e -> "ALL_DEVICES".equals(e.logoutMethod())));
@@ -252,10 +266,10 @@ class AuthServiceTest {
     void logoutAll_nullJti_stillRevokesTokens() {
         User user = buildUser(UserStatus.ACTIVE);
 
-        when(userService.findByEmail("test@example.com")).thenReturn(user);
-        doReturn(CompletableFuture.completedFuture(null)).when(kafkaNotificationService).publishUserLogout(any());
+        when(userService.findById(user.getId())).thenReturn(user);
+        doNothing().when(kafkaNotificationService).publishUserLogout(any());
 
-        authService.logoutAll("test@example.com", null);
+        authService.logoutAll(user.getId(), null);
 
         verify(valueOps, never()).set(anyString(), anyString(), any(java.time.Duration.class));
         verify(refreshTokenService).revokeAllByUser(user);
@@ -264,20 +278,39 @@ class AuthServiceTest {
     // ─── forgotPassword ──────────────────────────────────────────────────────
 
     @Test
-    @DisplayName("forgotPassword: existing user → creates reset token and publishes Kafka event")
+    @DisplayName("forgotPassword: existing user → emails a reset link and publishes Kafka event")
     void forgotPassword_existingUser_createsTokenAndPublishesEvent() {
         ForgotPasswordRequest req = new ForgotPasswordRequest("test@example.com");
         User user = buildUser(UserStatus.ACTIVE);
-        PasswordResetToken token = buildPasswordResetToken(user);
 
         when(userService.findByEmail("test@example.com")).thenReturn(user);
-        when(passwordResetService.createToken(user)).thenReturn(token);
-        doReturn(CompletableFuture.completedFuture(null)).when(kafkaNotificationService).publishPasswordReset(any());
+        when(valueOps.setIfAbsent(
+                eq(RedisKeyPrefixes.PASSWORD_RESET_RATE_LIMIT + user.getId()),
+                eq(RedisKeyPrefixes.TOKEN_BLACKLISTED_VALUE),
+                eq(java.time.Duration.ofSeconds(60)))).thenReturn(true);
+        when(passwordResetService.createToken(user)).thenReturn("reset-token");
+        doNothing().when(kafkaNotificationService).publishPasswordReset(any());
 
         assertDoesNotThrow(() -> authService.forgotPassword(req));
 
         verify(passwordResetService).createToken(user);
+        verify(passwordResetEmailDeliveryService).sendResetLink(
+                user.getEmail(), user.getFullName(), "reset-token", 60);
         verify(kafkaNotificationService).publishPasswordReset(any());
+    }
+
+    @Test
+    @DisplayName("forgotPassword: active cooldown does not issue another reset link")
+    void forgotPassword_rateLimited_doesNotCreateToken() {
+        ForgotPasswordRequest req = new ForgotPasswordRequest("test@example.com");
+        User user = buildUser(UserStatus.ACTIVE);
+        when(userService.findByEmail(req.email())).thenReturn(user);
+        when(valueOps.setIfAbsent(anyString(), anyString(), any(java.time.Duration.class))).thenReturn(false);
+
+        assertDoesNotThrow(() -> authService.forgotPassword(req));
+
+        verify(passwordResetService, never()).createToken(any());
+        verifyNoInteractions(passwordResetEmailDeliveryService);
     }
 
     @Test
@@ -290,6 +323,7 @@ class AuthServiceTest {
         assertDoesNotThrow(() -> authService.forgotPassword(req));
         verify(kafkaNotificationService, never()).publishPasswordReset(any());
         verify(passwordResetService, never()).createToken(any());
+        verifyNoInteractions(passwordResetEmailDeliveryService);
     }
 
     // ─── sendOtp ─────────────────────────────────────────────────────────────
@@ -314,21 +348,21 @@ class AuthServiceTest {
     @Test
     @DisplayName("isTokenBlacklisted: returns true when key exists in Redis")
     void isTokenBlacklisted_returnsTrueWhenKeyExists() {
-        when(redis.hasKey(BLACKLIST_PREFIX + "test-jti")).thenReturn(true);
+        when(redis.hasKey(RedisKeyPrefixes.TOKEN_BLACKLIST + "test-jti")).thenReturn(true);
         assertTrue(authService.isTokenBlacklisted("test-jti"));
     }
 
     @Test
     @DisplayName("isTokenBlacklisted: returns false when key absent from Redis")
     void isTokenBlacklisted_returnsFalseWhenKeyAbsent() {
-        when(redis.hasKey(BLACKLIST_PREFIX + "test-jti")).thenReturn(false);
+        when(redis.hasKey(RedisKeyPrefixes.TOKEN_BLACKLIST + "test-jti")).thenReturn(false);
         assertFalse(authService.isTokenBlacklisted("test-jti"));
     }
 
     @Test
     @DisplayName("isTokenBlacklisted: returns false when Redis returns null")
     void isTokenBlacklisted_returnsFalseWhenRedisNull() {
-        when(redis.hasKey(BLACKLIST_PREFIX + "test-jti")).thenReturn(null);
+        when(redis.hasKey(RedisKeyPrefixes.TOKEN_BLACKLIST + "test-jti")).thenReturn(null);
         assertFalse(authService.isTokenBlacklisted("test-jti"));
     }
 
@@ -353,26 +387,20 @@ class AuthServiceTest {
         assertEquals(user.getId(), response.userId());
     }
 
-    // ─── login: DELETED status (undocumented gap) ─────────────────────────────
+    // ─── login: DELETED status ────────────────────────────────────────────────
 
     @Test
-    @DisplayName("login: DELETED user – documents that production code does not reject DELETED status")
-    void login_deletedUser_documentsNoDeletedStatusCheck() {
-        // AuthService.login() checks PENDING_VERIFICATION and SUSPENDED but not DELETED.
-        // This test documents the gap so it can be tracked and fixed.
+    @DisplayName("login: DELETED user → throws InvalidCredentialsException")
+    void login_deletedUser_isRejected() {
         User user = buildUser(UserStatus.DELETED);
-        RefreshToken rt = buildRefreshToken(user);
         LoginRequest req = new LoginRequest("test@example.com", "P@ssw0rd!");
 
         when(userService.findByEmail("test@example.com")).thenReturn(user);
         when(passwordEncoder.matches("P@ssw0rd!", user.getPasswordHash())).thenReturn(true);
-        when(jwtService.generateAccessToken(user)).thenReturn("access-token-deleted");
-        when(refreshTokenService.create(user)).thenReturn(rt);
-        doReturn(CompletableFuture.completedFuture(null)).when(kafkaNotificationService).publishUserLogin(any());
 
-        // Currently succeeds – DELETED status is not blocked (production gap)
-        AuthResponse resp = authService.login(req);
-        assertNotNull(resp, "DELETED users currently bypass the status check in AuthService.login()");
+        assertThrows(InvalidCredentialsException.class, () -> authService.login(req));
+        verify(jwtService, never()).generateAccessToken(any());
+        verify(refreshTokenService, never()).create(any());
     }
 
     // ─── refreshToken: expired / revoked ──────────────────────────────────────
@@ -397,6 +425,19 @@ class AuthServiceTest {
         assertThrows(InvalidTokenException.class, () -> authService.refreshToken(req));
     }
 
+    @Test
+    @DisplayName("refreshToken: inactive user → throws InvalidTokenException")
+    void refreshToken_inactiveUser_isRejected() {
+        User user = buildUser(UserStatus.DELETED);
+        RefreshToken refreshToken = buildRefreshToken(user);
+        RefreshTokenRequest req = new RefreshTokenRequest(refreshToken.getToken());
+        when(refreshTokenService.findAndValidate(refreshToken.getToken())).thenReturn(refreshToken);
+
+        assertThrows(InvalidTokenException.class, () -> authService.refreshToken(req));
+        verify(jwtService, never()).generateAccessToken(any());
+        verify(refreshTokenService, never()).create(any());
+    }
+
     // ─── resetPassword ────────────────────────────────────────────────────────
 
     @Test
@@ -404,9 +445,9 @@ class AuthServiceTest {
     void resetPassword_success_encodesPasswordAndRevokesAllRefreshTokens() {
         User user = buildUser(UserStatus.ACTIVE);
         PasswordResetToken prt = buildPasswordResetToken(user);
-        ResetPasswordRequest req = new ResetPasswordRequest(prt.getToken(), "NewP@ss1!", "NewP@ss1!");
+        ResetPasswordRequest req = new ResetPasswordRequest("raw-reset-token", "NewP@ss1!", "NewP@ss1!");
 
-        when(passwordResetService.findAndValidate(prt.getToken())).thenReturn(prt);
+        when(passwordResetService.findAndValidate("raw-reset-token")).thenReturn(prt);
         when(passwordEncoder.encode("NewP@ss1!")).thenReturn("$2a$12$new-hash");
         doNothing().when(passwordResetService).markUsed(prt);
 
@@ -452,7 +493,7 @@ class AuthServiceTest {
         doNothing().when(otpService).invalidate("+919876543210");
         when(jwtService.generateAccessToken(user)).thenReturn("otp-access-token");
         when(refreshTokenService.create(user)).thenReturn(rt);
-        doReturn(CompletableFuture.completedFuture(null)).when(kafkaNotificationService).publishUserLogin(any());
+        doNothing().when(kafkaNotificationService).publishUserLoginSuccess(any());
 
         AuthResponse resp = authService.verifyOtpAndLogin(req);
 
@@ -497,6 +538,21 @@ class AuthServiceTest {
         verify(refreshTokenService, never()).create(any());
     }
 
+    @Test
+    @DisplayName("verifyOtpAndLogin: DELETED user → throws InvalidCredentialsException without activation")
+    void verifyOtpAndLogin_deletedUser_isRejected() {
+        User user = buildUser(UserStatus.DELETED);
+        VerifyOtpRequest req = new VerifyOtpRequest("+919876543210", "123456");
+        when(otpService.verifyOtp("+919876543210", "123456")).thenReturn(true);
+        when(userService.findByPhoneNumber("+919876543210")).thenReturn(user);
+
+        assertThrows(InvalidCredentialsException.class, () -> authService.verifyOtpAndLogin(req));
+
+        assertTrue(user.isPhoneVerified());
+        assertEquals(UserStatus.DELETED, user.getStatus());
+        verify(refreshTokenService, never()).create(any());
+    }
+
     // ─── logoutAll: user with no active refresh tokens ────────────────────────
 
     @Test
@@ -504,10 +560,10 @@ class AuthServiceTest {
     void logoutAll_userHasNoActiveRefreshTokens_stillSucceeds() {
         User user = buildUser(UserStatus.ACTIVE);
         // revokeAllByUser is a no-op when there are no tokens; mock does nothing by default
-        when(userService.findByEmail("test@example.com")).thenReturn(user);
-        doReturn(CompletableFuture.completedFuture(null)).when(kafkaNotificationService).publishUserLogout(any());
+        when(userService.findById(user.getId())).thenReturn(user);
+        doNothing().when(kafkaNotificationService).publishUserLogout(any());
 
-        assertDoesNotThrow(() -> authService.logoutAll("test@example.com", "some-jti"));
+        assertDoesNotThrow(() -> authService.logoutAll(user.getId(), "some-jti"));
 
         verify(refreshTokenService).revokeAllByUser(user);
         verify(kafkaNotificationService).publishUserLogout(any());

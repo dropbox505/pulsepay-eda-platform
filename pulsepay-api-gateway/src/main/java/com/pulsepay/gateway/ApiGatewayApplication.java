@@ -2,8 +2,8 @@ package com.pulsepay.gateway;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
-import org.springframework.cloud.client.discovery.EnableDiscoveryClient;
-import org.springframework.cloud.client.discovery.simple.SimpleDiscoveryClientAutoConfiguration;
+// import org.springframework.cloud.client.discovery.EnableDiscoveryClient;
+// import org.springframework.cloud.client.discovery.simple.SimpleDiscoveryClientAutoConfiguration;
 
 /**
  * Spring Boot entry point for the PulsePay API Gateway — single entry point for all client traffic with JWT auth, rate limiting, and circuit breakers.
@@ -11,8 +11,9 @@ import org.springframework.cloud.client.discovery.simple.SimpleDiscoveryClientAu
  * @author hamaridi
  * @date 11-12-2026
  */
-@SpringBootApplication(exclude = {SimpleDiscoveryClientAutoConfiguration.class})
-@EnableDiscoveryClient
+@SpringBootApplication
+// @SpringBootApplication(exclude = {SimpleDiscoveryClientAutoConfiguration.class})
+// @EnableDiscoveryClient
 public class ApiGatewayApplication {
 
     /** Launches the PulsePay API Gateway application. */

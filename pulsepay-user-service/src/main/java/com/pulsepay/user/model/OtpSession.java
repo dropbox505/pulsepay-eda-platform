@@ -22,7 +22,9 @@ import java.time.Instant;
 public class OtpSession implements Serializable {
 	private static final long serialVersionUID = -6867564649773248102L;
 	private String phoneNumber;
-	private String twilioSid;
+	private String userId;
+	private String emailAddress;
+	private String otpHash;
 	private OtpStatus status;
 	private Instant sentAt;
 	private int attemptCount;

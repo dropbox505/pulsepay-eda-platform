@@ -40,7 +40,7 @@ class RefreshTokenServiceTest {
     }
 
     @Test
-    void create_revokes_old_tokens_and_saves_new() {
+    void create_saves_new_session_token_without_revoking_other_sessions() {
         RefreshToken saved = RefreshToken.builder()
                 .token("new-token")
                 .user(user)
@@ -51,7 +51,7 @@ class RefreshTokenServiceTest {
 
         RefreshToken result = refreshTokenService.create(user);
 
-        verify(refreshTokenRepository).revokeAllByUser(user);
+        verify(refreshTokenRepository, never()).revokeAllByUser(user);
         ArgumentCaptor<RefreshToken> captor = ArgumentCaptor.forClass(RefreshToken.class);
         verify(refreshTokenRepository).save(captor.capture());
         RefreshToken captured = captor.getValue();

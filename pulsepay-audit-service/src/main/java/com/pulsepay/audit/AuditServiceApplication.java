@@ -2,7 +2,7 @@ package com.pulsepay.audit;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
-import org.springframework.cloud.client.discovery.simple.SimpleDiscoveryClientAutoConfiguration;
+// import org.springframework.cloud.client.discovery.simple.SimpleDiscoveryClientAutoConfiguration;
 
 /**
  * Entry point for the PulsePay Audit Service Spring Boot application.
@@ -10,7 +10,8 @@ import org.springframework.cloud.client.discovery.simple.SimpleDiscoveryClientAu
  * @author hamaridi
  * @date 11-12-2026
  */
-@SpringBootApplication(exclude = {SimpleDiscoveryClientAutoConfiguration.class})
+@SpringBootApplication
+// @SpringBootApplication(exclude = {SimpleDiscoveryClientAutoConfiguration.class})
 public class AuditServiceApplication {
 
     /** Bootstraps the Spring application context and starts the embedded server. */

@@ -1,5 +1,6 @@
 package com.pulsepay.user.dto.response;
 
+import com.pulsepay.user.constants.PrivacyConstants;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.pulsepay.user.entity.User;
 
@@ -30,8 +31,9 @@ public record UserProfileResponse(String id, @JsonProperty("first_name") String 
 
 	/** Masks all but the last four digits of a phone number for privacy. */
 	private static String maskPhone(String phone) {
-		if (phone == null || phone.length() <= 4)
-			return "****";
-		return "*".repeat(phone.length() - 4) + phone.substring(phone.length() - 4);
+		if (phone == null || phone.length() <= PrivacyConstants.VISIBLE_PHONE_NUMBER_SUFFIX_LENGTH)
+			return PrivacyConstants.MASKED_PHONE_NUMBER;
+		return "*".repeat(phone.length() - PrivacyConstants.VISIBLE_PHONE_NUMBER_SUFFIX_LENGTH)
+				+ phone.substring(phone.length() - PrivacyConstants.VISIBLE_PHONE_NUMBER_SUFFIX_LENGTH);
 	}
 }

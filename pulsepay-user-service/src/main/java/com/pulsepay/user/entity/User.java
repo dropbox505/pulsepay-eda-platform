@@ -78,4 +78,11 @@ public class User {
     public String getFullName() {
         return firstName + " " + lastName;
     }
+
+    public void setEmail(String email) {
+        if (this.email != null && !this.email.equalsIgnoreCase(email)) {
+            this.emailVerified = false;
+        }
+        this.email = email;
+    }
 }

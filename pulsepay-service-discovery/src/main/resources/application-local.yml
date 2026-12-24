@@ -1,21 +1,22 @@
-eureka:
-  instance:
-    hostname: ${EUREKA_HOSTNAME:localhost}
-  client:
-    register-with-eureka: false
-    fetch-registry: false
-    service-url:
-      defaultZone: http://${spring.security.user.name}:${spring.security.user.password}@${eureka.instance.hostname}:${server.port}/eureka/
-  server:
-    enable-self-preservation: false
-    eviction-interval-timer-in-ms: 5000
+# Eureka Server temporarily disabled for standalone testing.
+# eureka:
+#   instance:
+#     hostname: ${EUREKA_HOSTNAME:localhost}
+#   client:
+#     register-with-eureka: false
+#     fetch-registry: false
+#     service-url:
+#       defaultZone: http://${spring.security.user.name}:${spring.security.user.password}@${eureka.instance.hostname}:${server.port}/eureka/
+#   server:
+#     enable-self-preservation: false
+#     eviction-interval-timer-in-ms: 5000
 
 # Basic security – protects the Eureka dashboard and REST API
-spring:
-  security:
-    user:
-      name: ${EUREKA_USERNAME:eurekauser}
-      password: ${EUREKA_PASSWORD:eurekapass}
+# spring:
+#   security:
+#     user:
+#       name: ${EUREKA_USERNAME:eurekauser}
+#       password: ${EUREKA_PASSWORD:eurekapass}
 
 
 resilience4j:

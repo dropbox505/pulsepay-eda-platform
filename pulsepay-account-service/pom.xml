@@ -137,10 +137,12 @@
 		</dependency>
 
 		<!-- Spring Cloud -->
+		<!-- Eureka Client temporarily disabled.
 		<dependency>
             <groupId>org.springframework.cloud</groupId>
             <artifactId>spring-cloud-starter-netflix-eureka-client</artifactId>
         </dependency>
+        -->
 		<!-- Testing -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>

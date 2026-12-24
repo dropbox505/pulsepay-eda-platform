@@ -6,7 +6,7 @@ import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
 import jakarta.annotation.PostConstruct;
-import lombok.Getter;
+import com.pulsepay.user.constants.SecurityConstants;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -31,7 +31,6 @@ public class JwtService {
     @Value("${jwt.secret}")
     private String jwtSecret;
 
-    @Getter
     @Value("${jwt.access-token.expiration}")
     private long accessTokenExpiration;
 
@@ -52,12 +51,12 @@ public class JwtService {
         return Jwts.builder()
                 .id(UUID.randomUUID().toString())
                 .subject(user.getId())
-                .claim("email", user.getEmail())
-                .claim("type", "ACCESS")
-                .claim("roles", List.of("ROLE_CUSTOMER"))
+                .claim(SecurityConstants.JWT_EMAIL_CLAIM, user.getEmail())
+                .claim(SecurityConstants.JWT_TYPE_CLAIM, SecurityConstants.ACCESS_TOKEN_TYPE)
+                .claim(SecurityConstants.JWT_ROLES_CLAIM, List.of(SecurityConstants.CUSTOMER_ROLE))
                 .issuer(issuer)
                 .issuedAt(new Date())
-                .expiration(new Date(System.currentTimeMillis() + accessTokenExpiration))
+                .expiration(new Date(System.currentTimeMillis() + getAccessTokenExpiration()))
                 .signWith(signingKey, Jwts.SIG.HS256)
                 .compact();
     }
@@ -83,11 +82,16 @@ public class JwtService {
         return extractAllClaims(token).getExpiration();
     }
 
+    public long getAccessTokenExpiration() {
+        return Math.min(accessTokenExpiration, SecurityConstants.MAX_ACCESS_TOKEN_LIFETIME_MILLIS);
+    }
+
     /** Returns true if the token parses successfully and has type claim equal to ACCESS. */
     public boolean isTokenValid(String token) {
         try {
             Claims c = extractAllClaims(token);
-            return "ACCESS".equals(c.get("type", String.class));
+            return SecurityConstants.ACCESS_TOKEN_TYPE.equals(
+                    c.get(SecurityConstants.JWT_TYPE_CLAIM, String.class));
         } catch (JwtException | IllegalArgumentException e) {
             return false;
         }

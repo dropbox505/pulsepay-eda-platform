@@ -1,6 +1,7 @@
 package com.pulsepay.user.config;
 
 import com.twilio.Twilio;
+import com.pulsepay.user.constants.TwilioConstants;
 import jakarta.annotation.PostConstruct;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
@@ -24,7 +25,7 @@ public class TwilioConfig {
     private String authToken;
 
     @Getter
-    @Value("${twilio.mock-enabled:false}")
+    @Value("${twilio.mock-enabled}")
     private boolean mockEnabled;
 
     /** Initialises the Twilio SDK on startup, or logs a mock-mode notice if mocking is enabled. */
@@ -32,7 +33,8 @@ public class TwilioConfig {
     public void init() {
         if (!mockEnabled) {
             Twilio.init(accountSid, authToken);
-            log.info("Twilio SDK initialized for account {}***", accountSid.substring(0, 8));
+            log.info("Twilio SDK initialized for account {}***",
+                    accountSid.substring(0, Math.min(accountSid.length(), TwilioConstants.ACCOUNT_SID_LOG_PREFIX_LENGTH)));
         } else {
             log.info("Twilio running in MOCK mode");
         }

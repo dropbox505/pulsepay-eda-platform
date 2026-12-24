@@ -8,7 +8,10 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.annotation.EnableKafka;
-import org.springframework.kafka.core.*;
+import org.springframework.kafka.core.DefaultKafkaProducerFactory;
+import org.springframework.kafka.core.KafkaAdmin;
+import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.core.ProducerFactory;
 import org.springframework.kafka.support.serializer.JsonSerializer;
 
 import java.util.HashMap;
@@ -190,7 +193,7 @@ public class KafkaConfig {
     // Admin
     // =========================================================================
 
-    /** Creates the KafkaAdmin bean for auto-creating topics and managing Kafka cluster administration. */
+    /** Creates the KafkaAdmin bean used to provision declared user-event topics. */
     @Bean
     public KafkaAdmin kafkaAdmin() {
         Map<String, Object> props = new HashMap<>();
@@ -208,4 +211,5 @@ public class KafkaConfig {
         log.info("[Kafka/User] Admin configured — brokers={}, failFast={}", bootstrapServers, adminFailFast);
         return admin;
     }
+
 }

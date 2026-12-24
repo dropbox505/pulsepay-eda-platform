@@ -1,33 +1,44 @@
 package com.pulsepay.user.kafka.config;
 
-import org.springframework.beans.factory.annotation.Value;
+import com.pulsepay.events.config.KafkaTopics;
+import org.apache.kafka.clients.admin.NewTopic;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.config.TopicBuilder;
 import org.springframework.kafka.core.KafkaAdmin;
 
 /**
- * Kafka topic configuration that declares user-event topics and their dead-letter topic counterparts.
- *
- * @author hamaridi
- * @date 11-12-2026
+ * Declares user-service event topics and their dead-letter counterparts.
  */
 @Configuration
 public class KafkaTopicConfig {
 
-    private static final int PARTITIONS = 2;
-    private static final int REPLICAS   = 3;
-    private static final int DLT_PARTS  = 1;
+    private static final int PARTITIONS = 3;
+    private static final int DLT_PARTITIONS = 1;
+    private static final int REPLICAS = 3;
 
-    @Value("${spring.kafka.topics.user-events:user.events}")
-    private String userEventsTopic;
-
-    /** Declares the user-events topic and its DLT with the configured partition and replica counts. */
+    /** Declares user event topics for creation by KafkaAdmin during application startup. */
     @Bean
     public KafkaAdmin.NewTopics userServiceTopics() {
         return new KafkaAdmin.NewTopics(
-            TopicBuilder.name(userEventsTopic).partitions(PARTITIONS).replicas(REPLICAS).build(),
-            TopicBuilder.name(userEventsTopic + ".DLT").partitions(DLT_PARTS).replicas(REPLICAS).build()
+                topic(KafkaTopics.USER_REGISTERED, PARTITIONS),
+                topic(KafkaTopics.USER_UPDATED, PARTITIONS),
+                topic(KafkaTopics.USER_LOGIN_SUCCESS, PARTITIONS),
+                topic(KafkaTopics.USER_LOGIN_FAILED, PARTITIONS),
+                topic(KafkaTopics.USER_SUSPICIOUS_ACTIVITY, PARTITIONS),
+                topic(KafkaTopics.USER_LOGOUT, PARTITIONS),
+                topic(KafkaTopics.USER_PASSWORD_RESET_REQUESTED, PARTITIONS),
+                topic(KafkaTopics.USER_REGISTERED_DLT, DLT_PARTITIONS),
+                topic(KafkaTopics.USER_UPDATED_DLT, DLT_PARTITIONS),
+                topic(KafkaTopics.USER_LOGIN_SUCCESS_DLT, DLT_PARTITIONS),
+                topic(KafkaTopics.USER_LOGIN_FAILED_DLT, DLT_PARTITIONS),
+                topic(KafkaTopics.USER_SUSPICIOUS_ACTIVITY_DLT, DLT_PARTITIONS),
+                topic(KafkaTopics.USER_LOGOUT_DLT, DLT_PARTITIONS),
+                topic(KafkaTopics.USER_PASSWORD_RESET_REQUESTED_DLT, DLT_PARTITIONS)
         );
+    }
+
+    private NewTopic topic(String name, int partitions) {
+        return TopicBuilder.name(name).partitions(partitions).replicas(REPLICAS).build();
     }
 }

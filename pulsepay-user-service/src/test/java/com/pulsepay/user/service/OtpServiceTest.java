@@ -1,182 +1,337 @@
 package com.pulsepay.user.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import com.pulsepay.user.entity.User;
 import com.pulsepay.user.enums.OtpStatus;
 import com.pulsepay.user.exception.OtpException;
 import com.pulsepay.user.exception.RateLimitException;
+import com.pulsepay.user.exception.UserNotFoundException;
 import com.pulsepay.user.model.OtpSession;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.mockito.junit.jupiter.MockitoSettings;
-import org.mockito.quality.Strictness;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-@MockitoSettings(strictness = Strictness.LENIENT)
 class OtpServiceTest {
 
-    @Mock
-    private TwilioVerifyService twilioVerifyService;
+	private static final String PHONE = "+1234567890";
+	private static final String KEY = "otp:session:" + PHONE;
+	private static final String EMAIL = "ava@example.com";
+	private static final String USER_ID = "user-123";
+	private static final String EMAIL_KEY = "otp:email:session:" + USER_ID;
+	private static final String EMAIL_COOLDOWN_KEY = "otp:rate-limit:" + EMAIL_KEY;
+	private static final Pattern OTP_PATTERN = Pattern.compile("Dear [^,]+, (\\d{6}) is your OTP");
 
-    @Mock
-    private StringRedisTemplate redis;
+	@Mock
+	private TwilioSmsService twilioSmsService;
 
-    @Mock
-    private ValueOperations<String, String> valueOperations;
+	@Mock
+	private EmailOtpDeliveryService emailOtpDeliveryService;
 
-    @Mock
-    private ObjectMapper objectMapper;
+	@Mock
+	private StringRedisTemplate redis;
 
-    @InjectMocks
-    private OtpService otpService;
+	@Mock
+	private ValueOperations<String, String> valueOperations;
 
-    private static final String PHONE = "+1234567890";
-    private static final String KEY = "otp:session:" + PHONE;
+	@Mock
+	private UserService userService;
 
-    @BeforeEach
-    void setUp() {
-        when(redis.opsForValue()).thenReturn(valueOperations);
-        ReflectionTestUtils.setField(otpService, "ttlSeconds", 300L);
-        ReflectionTestUtils.setField(otpService, "rateLimitWindow", 60L);
-        ReflectionTestUtils.setField(otpService, "maxAttempts", 3);
-    }
+	private final ObjectMapper objectMapper = new ObjectMapper().registerModule(new JavaTimeModule());
+	private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder(4);
+	private OtpService otpService;
 
-    @Test
-    void sendOtp_no_existing_session_calls_twilio() throws JsonProcessingException {
-        when(valueOperations.get(KEY)).thenReturn(null);
-        when(twilioVerifyService.sendOtp(PHONE)).thenReturn("SID-001");
-        when(objectMapper.writeValueAsString(any())).thenReturn("{}");
+	@BeforeEach
+	void setUp() {
+		lenient().when(redis.opsForValue()).thenReturn(valueOperations);
+		lenient().when(valueOperations.setIfAbsent(anyString(), anyString(), any(Duration.class)))
+				.thenReturn(true);
+		lenient().when(valueOperations.increment(anyString())).thenReturn(1L);
+		otpService = new OtpService(redis, objectMapper, passwordEncoder, userService,
+				twilioSmsService, emailOtpDeliveryService);
+		ReflectionTestUtils.setField(otpService, "otpTtlSeconds", 300L);
+		ReflectionTestUtils.setField(otpService, "verifiedSessionTtlSeconds", 120L);
+		ReflectionTestUtils.setField(otpService, "rateLimitWindow", 60L);
+		ReflectionTestUtils.setField(otpService, "maxAttempts", 3);
+		ReflectionTestUtils.setField(otpService, "emailOtpTtlSeconds", 300L);
+	}
 
-        otpService.sendOtp(PHONE);
+	@Test
+	void sendOtp_formatsSmsAndStoresOnlyHashedOtpForExactlyFiveMinutes() throws Exception {
+		when(userService.findByPhoneNumber(PHONE)).thenReturn(User.builder().firstName("Ava").build());
+		ArgumentCaptor<String> messageCaptor = ArgumentCaptor.forClass(String.class);
+		doNothing().when(twilioSmsService).sendOtp(eq(PHONE), messageCaptor.capture());
 
-        verify(twilioVerifyService).sendOtp(PHONE);
-        verify(valueOperations).set(eq(KEY), eq("{}"), eq(Duration.ofSeconds(300)));
-    }
+		otpService.sendOtp(PHONE);
 
-    @Test
-    void sendOtp_existing_pending_within_rate_limit_throws() throws JsonProcessingException {
-        OtpSession pendingSession = OtpSession.builder()
-                .phoneNumber(PHONE).twilioSid("SID-OLD")
-                .status(OtpStatus.PENDING).sentAt(Instant.now()).attemptCount(0)
-                .build();
+		Matcher matcher = OTP_PATTERN.matcher(messageCaptor.getValue());
+		assertTrue(matcher.find());
+		String sentOtp = matcher.group(1);
+		assertTrue(messageCaptor.getValue().startsWith("Dear Ava, "));
+		assertTrue(messageCaptor.getValue().contains("Valid for 5 minutes."));
 
-        when(valueOperations.get(KEY)).thenReturn("{\"status\":\"PENDING\"}");
-        when(objectMapper.readValue(anyString(), eq(OtpSession.class))).thenReturn(pendingSession);
-        when(redis.getExpire(KEY, TimeUnit.SECONDS)).thenReturn(290L); // elapsed = 300-290 = 10 < 60
+		ArgumentCaptor<String> sessionCaptor = ArgumentCaptor.forClass(String.class);
+		verify(valueOperations).set(eq(KEY), sessionCaptor.capture(), eq(Duration.ofMinutes(5)));
+		OtpSession session = objectMapper.readValue(sessionCaptor.getValue(), OtpSession.class);
+		assertNotEquals(sentOtp, session.getOtpHash());
+		assertTrue(passwordEncoder.matches(sentOtp, session.getOtpHash()));
+	}
 
-        assertThrows(RateLimitException.class, () -> otpService.sendOtp(PHONE));
-        verifyNoInteractions(twilioVerifyService);
-    }
+	@Test
+	void sendOtp_usesCustomerWhenUserIsUnavailable() throws Exception {
+		when(userService.findByPhoneNumber(PHONE)).thenThrow(new UserNotFoundException("not found"));
+		ArgumentCaptor<String> messageCaptor = ArgumentCaptor.forClass(String.class);
+		doNothing().when(twilioSmsService).sendOtp(eq(PHONE), messageCaptor.capture());
 
-    @Test
-    void sendOtp_existing_pending_outside_rate_limit_allowed() throws JsonProcessingException {
-        OtpSession pendingSession = OtpSession.builder()
-                .phoneNumber(PHONE).twilioSid("SID-OLD")
-                .status(OtpStatus.PENDING).sentAt(Instant.now()).attemptCount(0)
-                .build();
+		otpService.sendOtp(PHONE);
 
-        when(valueOperations.get(KEY)).thenReturn("{\"status\":\"PENDING\"}");
-        when(objectMapper.readValue(anyString(), eq(OtpSession.class))).thenReturn(pendingSession);
-        when(redis.getExpire(KEY, TimeUnit.SECONDS)).thenReturn(60L); // elapsed = 300-60 = 240 >= 60
-        when(twilioVerifyService.sendOtp(PHONE)).thenReturn("SID-002");
-        when(objectMapper.writeValueAsString(any())).thenReturn("{}");
+		assertTrue(messageCaptor.getValue().startsWith("Dear Customer, "));
+		verify(valueOperations).set(eq(KEY), anyString(), eq(Duration.ofMinutes(5)));
+	}
 
-        assertDoesNotThrow(() -> otpService.sendOtp(PHONE));
-        verify(twilioVerifyService).sendOtp(PHONE);
-    }
+	@Test
+	void sendOtp_pendingSessionWithinRateLimitThrows() throws Exception {
+		when(valueOperations.setIfAbsent(
+				eq("otp:rate-limit:" + KEY), anyString(), any(Duration.class))).thenReturn(false);
+		when(redis.getExpire("otp:rate-limit:" + KEY, TimeUnit.SECONDS)).thenReturn(50L);
 
-    @Test
-    void verifyOtp_session_not_found_throws() {
-        when(valueOperations.get(KEY)).thenReturn(null);
+		assertThrows(RateLimitException.class, () -> otpService.sendOtp(PHONE));
+		verifyNoInteractions(twilioSmsService);
+	}
 
-        assertThrows(OtpException.class, () -> otpService.verifyOtp(PHONE, "123456"));
-    }
+	@Test
+	void verifyOtp_successMarksSessionVerifiedWithoutCallingTwilio() throws Exception {
+		OtpSession pendingSession = session(OtpStatus.PENDING, 0, passwordEncoder.encode("123456"));
+		when(valueOperations.get(KEY)).thenReturn(objectMapper.writeValueAsString(pendingSession));
 
-    @Test
-    void verifyOtp_non_pending_session_throws() throws JsonProcessingException {
-        OtpSession verifiedSession = OtpSession.builder()
-                .phoneNumber(PHONE).twilioSid("SID-001")
-                .status(OtpStatus.VERIFIED).sentAt(Instant.now()).attemptCount(0)
-                .build();
+		assertTrue(otpService.verifyOtp(PHONE, "123456"));
 
-        when(valueOperations.get(KEY)).thenReturn("{}");
-        when(objectMapper.readValue(anyString(), eq(OtpSession.class))).thenReturn(verifiedSession);
+		ArgumentCaptor<String> sessionCaptor = ArgumentCaptor.forClass(String.class);
+		verify(valueOperations).set(eq(KEY), sessionCaptor.capture(), eq(Duration.ofMinutes(2)));
+		assertEquals(OtpStatus.VERIFIED, objectMapper.readValue(sessionCaptor.getValue(), OtpSession.class).getStatus());
+		verifyNoInteractions(twilioSmsService);
+	}
 
-        assertThrows(OtpException.class, () -> otpService.verifyOtp(PHONE, "123456"));
-    }
+	@Test
+	void verifyOtp_invalidCodeIncrementsAttemptsAndPreservesRemainingLifetime() throws Exception {
+		OtpSession pendingSession = session(OtpStatus.PENDING, 0, passwordEncoder.encode("123456"));
+		when(valueOperations.get(KEY)).thenReturn(objectMapper.writeValueAsString(pendingSession));
+		when(redis.getExpire(KEY, TimeUnit.MILLISECONDS)).thenReturn(240_000L);
+		when(valueOperations.increment("otp:attempts:" + KEY)).thenReturn(1L);
 
-    @Test
-    void verifyOtp_too_many_attempts_throws_and_deletes() throws JsonProcessingException {
-        OtpSession exhaustedSession = OtpSession.builder()
-                .phoneNumber(PHONE).twilioSid("SID-001")
-                .status(OtpStatus.PENDING).sentAt(Instant.now()).attemptCount(3)
-                .build();
+		assertFalse(otpService.verifyOtp(PHONE, "654321"));
 
-        when(valueOperations.get(KEY)).thenReturn("{}");
-        when(objectMapper.readValue(anyString(), eq(OtpSession.class))).thenReturn(exhaustedSession);
+		ArgumentCaptor<String> sessionCaptor = ArgumentCaptor.forClass(String.class);
+		verify(valueOperations).set(eq(KEY), sessionCaptor.capture(), eq(Duration.ofMillis(240_000L)));
+		assertEquals(1, objectMapper.readValue(sessionCaptor.getValue(), OtpSession.class).getAttemptCount());
+		verifyNoInteractions(twilioSmsService);
+	}
 
-        assertThrows(OtpException.class, () -> otpService.verifyOtp(PHONE, "123456"));
-        verify(redis).delete(KEY);
-    }
+	@Test
+	void verifyOtp_missingSessionThrows() {
+		when(valueOperations.get(KEY)).thenReturn(null);
 
-    @Test
-    void verifyOtp_success_updates_session_to_verified() throws JsonProcessingException {
-        OtpSession pendingSession = OtpSession.builder()
-                .phoneNumber(PHONE).twilioSid("SID-001")
-                .status(OtpStatus.PENDING).sentAt(Instant.now()).attemptCount(0)
-                .build();
+		assertThrows(OtpException.class, () -> otpService.verifyOtp(PHONE, "123456"));
+	}
 
-        when(valueOperations.get(KEY)).thenReturn("{}");
-        when(objectMapper.readValue(anyString(), eq(OtpSession.class))).thenReturn(pendingSession);
-        when(twilioVerifyService.verifyOtp(PHONE, "123456")).thenReturn(true);
-        when(objectMapper.writeValueAsString(any())).thenReturn("{\"status\":\"VERIFIED\"}");
+	@Test
+	void verifyOtp_nonPendingSessionThrows() throws Exception {
+		OtpSession verifiedSession = session(OtpStatus.VERIFIED, 0, passwordEncoder.encode("123456"));
+		when(valueOperations.get(KEY)).thenReturn(objectMapper.writeValueAsString(verifiedSession));
 
-        boolean result = otpService.verifyOtp(PHONE, "123456");
+		assertThrows(OtpException.class, () -> otpService.verifyOtp(PHONE, "123456"));
+	}
 
-        assertTrue(result);
-        verify(valueOperations).set(eq(KEY), anyString(), eq(Duration.ofMinutes(2)));
-    }
+	@Test
+	void verifyOtp_tooManyAttemptsDeletesSessionAndThrows() throws Exception {
+		OtpSession exhaustedSession = session(OtpStatus.PENDING, 3, passwordEncoder.encode("123456"));
+		when(valueOperations.get(KEY)).thenReturn(objectMapper.writeValueAsString(exhaustedSession));
 
-    @Test
-    void verifyOtp_failure_increments_attempts() throws JsonProcessingException {
-        OtpSession pendingSession = OtpSession.builder()
-                .phoneNumber(PHONE).twilioSid("SID-001")
-                .status(OtpStatus.PENDING).sentAt(Instant.now()).attemptCount(0)
-                .build();
+		assertThrows(OtpException.class, () -> otpService.verifyOtp(PHONE, "123456"));
+		verify(redis).delete(KEY);
+	}
 
-        when(valueOperations.get(KEY)).thenReturn("{}");
-        when(objectMapper.readValue(anyString(), eq(OtpSession.class))).thenReturn(pendingSession);
-        when(twilioVerifyService.verifyOtp(PHONE, "wrong")).thenReturn(false);
-        when(redis.getExpire(KEY, TimeUnit.SECONDS)).thenReturn(240L);
-        when(objectMapper.writeValueAsString(any())).thenReturn("{}");
+	@Test
+	void invalidateDeletesSession() {
+		otpService.invalidate(PHONE);
 
-        boolean result = otpService.verifyOtp(PHONE, "wrong");
+		verify(redis).delete(KEY);
+	}
 
-        assertFalse(result);
-        assertEquals(1, pendingSession.getAttemptCount());
-        verify(valueOperations).set(eq(KEY), anyString(), eq(Duration.ofSeconds(240)));
-    }
+	@Test
+	void sendEmailOtp_sendsSixDigitCodeAndStoresOnlyHashForFiveMinutes() throws Exception {
+		User user = emailUser(false);
+		when(userService.findByEmail(EMAIL)).thenReturn(user);
+		when(valueOperations.get(EMAIL_KEY)).thenReturn(null);
+		ArgumentCaptor<String> otpCaptor = ArgumentCaptor.forClass(String.class);
 
-    @Test
-    void invalidate_calls_redis_delete() {
-        otpService.invalidate(PHONE);
+		otpService.sendEmailOtp(EMAIL);
 
-        verify(redis).delete(KEY);
-    }
+		verify(emailOtpDeliveryService).sendOtp(eq(EMAIL), eq("Ava Morgan"), otpCaptor.capture(), eq(5));
+		assertTrue(otpCaptor.getValue().matches("\\d{6}"));
+		ArgumentCaptor<String> sessionCaptor = ArgumentCaptor.forClass(String.class);
+		verify(valueOperations).set(eq(EMAIL_KEY), sessionCaptor.capture(), eq(Duration.ofMinutes(5)));
+		OtpSession session = objectMapper.readValue(sessionCaptor.getValue(), OtpSession.class);
+		assertEquals(USER_ID, session.getUserId());
+		assertEquals(EMAIL, session.getEmailAddress());
+		assertNotEquals(otpCaptor.getValue(), session.getOtpHash());
+		assertTrue(passwordEncoder.matches(otpCaptor.getValue(), session.getOtpHash()));
+		verify(valueOperations, never()).set(eq(KEY), anyString(), any(Duration.class));
+	}
+
+	@Test
+	void sendEmailOtp_pendingSessionWithinCooldownRejectsResend() throws Exception {
+		OtpSession pending = emailSession(OtpStatus.PENDING, 0, passwordEncoder.encode("123456"));
+		String json = objectMapper.writeValueAsString(pending);
+		when(userService.findByEmail(EMAIL)).thenReturn(emailUser(false));
+		when(valueOperations.get(EMAIL_KEY)).thenReturn(json);
+		when(valueOperations.setIfAbsent(
+				eq(EMAIL_COOLDOWN_KEY), anyString(), any(Duration.class))).thenReturn(false);
+		when(redis.getExpire(EMAIL_COOLDOWN_KEY, TimeUnit.SECONDS)).thenReturn(50L);
+
+		assertDoesNotThrow(() -> otpService.resendEmailOtp(EMAIL));
+		verifyNoInteractions(emailOtpDeliveryService);
+	}
+
+	@Test
+	void verifyEmailOtp_successMarksOnlyEmailVerifiedAndConsumesSession() throws Exception {
+		OtpSession pending = emailSession(OtpStatus.PENDING, 0, passwordEncoder.encode("123456"));
+		when(userService.findByEmail(EMAIL)).thenReturn(emailUser(false));
+		when(valueOperations.get(EMAIL_KEY)).thenReturn(objectMapper.writeValueAsString(pending));
+
+		assertTrue(otpService.verifyEmailOtp(EMAIL, "123456"));
+
+		verify(userService).markEmailVerified(USER_ID, EMAIL);
+		verify(redis).delete(EMAIL_KEY);
+		verify(redis, never()).delete(KEY);
+		verifyNoInteractions(twilioSmsService, emailOtpDeliveryService);
+	}
+
+	@Test
+	void verifyEmailOtp_wrongCodeTracksAttemptAndKeepsExpiry() throws Exception {
+		OtpSession pending = emailSession(OtpStatus.PENDING, 0, passwordEncoder.encode("123456"));
+		when(userService.findByEmail(EMAIL)).thenReturn(emailUser(false));
+		when(valueOperations.get(EMAIL_KEY)).thenReturn(objectMapper.writeValueAsString(pending));
+		when(redis.getExpire(EMAIL_KEY, TimeUnit.MILLISECONDS)).thenReturn(240_000L);
+		when(valueOperations.increment("otp:attempts:" + EMAIL_KEY)).thenReturn(1L);
+
+		assertFalse(otpService.verifyEmailOtp(EMAIL, "654321"));
+
+		ArgumentCaptor<String> sessionCaptor = ArgumentCaptor.forClass(String.class);
+		verify(valueOperations).set(eq(EMAIL_KEY), sessionCaptor.capture(), eq(Duration.ofMillis(240_000L)));
+		assertEquals(1, objectMapper.readValue(sessionCaptor.getValue(), OtpSession.class).getAttemptCount());
+		verify(userService, never()).markEmailVerified(anyString(), anyString());
+	}
+
+	@Test
+	void verifyEmailOtp_attemptLimitDeletesSessionAndRejectsFurtherAttempts() throws Exception {
+		OtpSession exhausted = emailSession(OtpStatus.PENDING, 3, passwordEncoder.encode("123456"));
+		when(userService.findByEmail(EMAIL)).thenReturn(emailUser(false));
+		when(valueOperations.get(EMAIL_KEY)).thenReturn(objectMapper.writeValueAsString(exhausted));
+
+		assertThrows(OtpException.class, () -> otpService.verifyEmailOtp(EMAIL, "123456"));
+
+		verify(redis).delete(EMAIL_KEY);
+		verify(userService, never()).markEmailVerified(anyString(), anyString());
+	}
+
+	@Test
+	void verifyEmailOtp_expiredSessionIsRejected() {
+		when(userService.findByEmail(EMAIL)).thenReturn(emailUser(false));
+		when(valueOperations.get(EMAIL_KEY)).thenReturn(null);
+
+		assertThrows(OtpException.class, () -> otpService.verifyEmailOtp(EMAIL, "123456"));
+		verify(userService, never()).markEmailVerified(anyString(), anyString());
+	}
+
+	@Test
+	void verifyEmailOtp_emailChangedAfterSendInvalidatesSession() throws Exception {
+		OtpSession pending = emailSession(OtpStatus.PENDING, 0, passwordEncoder.encode("123456"));
+		User changedEmail = emailUser(false);
+		changedEmail.setEmail("new@example.com");
+		when(userService.findByEmail("new@example.com")).thenReturn(changedEmail);
+		when(valueOperations.get(EMAIL_KEY)).thenReturn(objectMapper.writeValueAsString(pending));
+
+		assertThrows(OtpException.class, () -> otpService.verifyEmailOtp("new@example.com", "123456"));
+
+		verify(redis).delete(EMAIL_KEY);
+		verify(userService, never()).markEmailVerified(anyString(), anyString());
+	}
+
+	@Test
+	void sendEmailOtp_alreadyVerifiedEmailDoesNotRevealAccountStatus() {
+		when(userService.findByEmail(EMAIL)).thenReturn(emailUser(true));
+
+		assertDoesNotThrow(() -> otpService.sendEmailOtp(EMAIL));
+
+		verifyNoInteractions(emailOtpDeliveryService);
+	}
+
+	@Test
+	void sendEmailOtp_unknownAddressReturnsWithoutRevealingAccountExistence() {
+		when(userService.findByEmail(EMAIL)).thenThrow(new UserNotFoundException("not found"));
+
+		assertDoesNotThrow(() -> otpService.sendEmailOtp(EMAIL));
+
+		verifyNoInteractions(emailOtpDeliveryService);
+		verify(valueOperations, never()).set(anyString(), anyString(), any(Duration.class));
+	}
+
+	@Test
+	void verifyEmailOtp_unknownAddressReturnsGenericInvalidResult() {
+		when(userService.findByEmail(EMAIL)).thenThrow(new UserNotFoundException("not found"));
+
+		assertFalse(otpService.verifyEmailOtp(EMAIL, "123456"));
+	}
+
+	private OtpSession session(OtpStatus status, int attempts, String otpHash) {
+		return OtpSession.builder()
+				.phoneNumber(PHONE)
+				.otpHash(otpHash)
+				.status(status)
+				.sentAt(Instant.now())
+				.attemptCount(attempts)
+				.build();
+	}
+
+	private User emailUser(boolean emailVerified) {
+		return User.builder()
+				.id(USER_ID)
+				.firstName("Ava")
+				.lastName("Morgan")
+				.email(EMAIL)
+				.emailVerified(emailVerified)
+				.phoneVerified(false)
+				.build();
+	}
+
+	private OtpSession emailSession(OtpStatus status, int attempts, String otpHash) {
+		return OtpSession.builder()
+				.userId(USER_ID)
+				.emailAddress(EMAIL)
+				.otpHash(otpHash)
+				.status(status)
+				.sentAt(Instant.now())
+				.attemptCount(attempts)
+				.build();
+	}
 }

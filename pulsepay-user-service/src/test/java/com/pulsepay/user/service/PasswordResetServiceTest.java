@@ -48,45 +48,47 @@ class PasswordResetServiceTest {
     @Test
     void createToken_invalidates_old_tokens_and_saves_new_with_future_expiry() {
         PasswordResetToken savedToken = PasswordResetToken.builder()
-                .token("generated-token")
+                .tokenHash("generated-hash")
                 .user(user)
                 .expiresAt(Instant.now().plusSeconds(3600))
                 .used(false)
                 .build();
         when(tokenRepository.save(any(PasswordResetToken.class))).thenReturn(savedToken);
 
-        PasswordResetToken result = passwordResetService.createToken(user);
+        String rawToken = passwordResetService.createToken(user);
 
         verify(tokenRepository).invalidateAllByUser(user);
         ArgumentCaptor<PasswordResetToken> captor = ArgumentCaptor.forClass(PasswordResetToken.class);
         verify(tokenRepository).save(captor.capture());
         PasswordResetToken captured = captor.getValue();
-        assertNotNull(captured.getToken());
+        assertNotNull(captured.getTokenHash());
+        assertNotEquals(rawToken, captured.getTokenHash());
+        assertTrue(captured.getTokenHash().matches("[0-9a-f]{64}"));
         assertNotNull(captured.getExpiresAt());
         assertTrue(captured.getExpiresAt().isAfter(Instant.now()));
         assertFalse(captured.isUsed());
-        assertNotNull(result);
+        assertNotNull(rawToken);
     }
 
     @Test
     void findAndValidate_valid_token_returns_token() {
         PasswordResetToken validToken = PasswordResetToken.builder()
-                .token("reset-token")
+                .tokenHash("hashed-reset-token")
                 .user(user)
                 .expiresAt(Instant.now().plusSeconds(3600))
                 .used(false)
                 .build();
-        when(tokenRepository.findByToken("reset-token")).thenReturn(Optional.of(validToken));
+        when(tokenRepository.findByTokenHash(anyString())).thenReturn(Optional.of(validToken));
 
         PasswordResetToken result = passwordResetService.findAndValidate("reset-token");
 
         assertNotNull(result);
-        assertEquals("reset-token", result.getToken());
+        verify(tokenRepository).findByTokenHash(argThat(hash -> hash.matches("[0-9a-f]{64}")));
     }
 
     @Test
     void findAndValidate_not_found_throws_InvalidTokenException() {
-        when(tokenRepository.findByToken("missing-token")).thenReturn(Optional.empty());
+        when(tokenRepository.findByTokenHash(anyString())).thenReturn(Optional.empty());
 
         assertThrows(InvalidTokenException.class,
                 () -> passwordResetService.findAndValidate("missing-token"));
@@ -95,12 +97,12 @@ class PasswordResetServiceTest {
     @Test
     void findAndValidate_already_used_throws_InvalidTokenException() {
         PasswordResetToken usedToken = PasswordResetToken.builder()
-                .token("used-token")
+                .tokenHash("used-token-hash")
                 .user(user)
                 .expiresAt(Instant.now().plusSeconds(3600))
                 .used(true)
                 .build();
-        when(tokenRepository.findByToken("used-token")).thenReturn(Optional.of(usedToken));
+        when(tokenRepository.findByTokenHash(anyString())).thenReturn(Optional.of(usedToken));
 
         assertThrows(InvalidTokenException.class,
                 () -> passwordResetService.findAndValidate("used-token"));
@@ -109,12 +111,12 @@ class PasswordResetServiceTest {
     @Test
     void findAndValidate_expired_throws_InvalidTokenException() {
         PasswordResetToken expiredToken = PasswordResetToken.builder()
-                .token("expired-token")
+                .tokenHash("expired-token-hash")
                 .user(user)
                 .expiresAt(Instant.now().minusSeconds(3600))
                 .used(false)
                 .build();
-        when(tokenRepository.findByToken("expired-token")).thenReturn(Optional.of(expiredToken));
+        when(tokenRepository.findByTokenHash(anyString())).thenReturn(Optional.of(expiredToken));
 
         assertThrows(InvalidTokenException.class,
                 () -> passwordResetService.findAndValidate("expired-token"));
@@ -123,7 +125,7 @@ class PasswordResetServiceTest {
     @Test
     void markUsed_sets_used_true_and_saves() {
         PasswordResetToken token = PasswordResetToken.builder()
-                .token("reset-token")
+                .tokenHash("reset-token-hash")
                 .user(user)
                 .expiresAt(Instant.now().plusSeconds(3600))
                 .used(false)
