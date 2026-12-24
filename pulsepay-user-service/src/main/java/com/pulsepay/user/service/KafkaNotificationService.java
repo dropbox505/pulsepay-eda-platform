@@ -85,7 +85,7 @@ public class KafkaNotificationService {
     private void send(String topic, String key, UserDomainEvent event) {
 	try {
 	    var result = kafkaTemplate.send(topic, key, event).get();
-	    log.debug("Event {} published topic={} offset={}", event.eventType(), topic,
+	    log.info("Event {} published topic={} offset={}", event.eventType(), topic,
 		    result.getRecordMetadata().offset());
 	} catch (InterruptedException ex) {
 	    Thread.currentThread().interrupt();

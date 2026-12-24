@@ -12,6 +12,7 @@ public final class DltRetryConstants {
     public static final double DEFAULT_BACKOFF_MULTIPLIER = 2.0;
     public static final long DEFAULT_MAX_BACKOFF_MS = 3_600_000L;
     public static final long DEFAULT_PRODUCER_ACK_TIMEOUT_MS = 30_000L;
+    
 
     private DltRetryConstants() {
     }

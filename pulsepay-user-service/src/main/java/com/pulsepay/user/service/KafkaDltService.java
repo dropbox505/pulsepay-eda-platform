@@ -17,6 +17,7 @@ import org.apache.kafka.common.header.internals.RecordHeader;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -54,7 +55,7 @@ public class KafkaDltService {
 	this.properties = properties;
     }
 
-    @Transactional
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public KafkaDltMessage captureAndPublish(String originalTopic, String messageKey, UserDomainEvent event,
 	    Throwable error) {
 	String dltTopic = KafkaTopics.dlt(originalTopic);
@@ -66,6 +67,8 @@ public class KafkaDltService {
 
 	var existing = repository.findByEventIdAndDltTopic(eventId, dltTopic);
 	if (existing.isPresent()) {
+	    log.warn("Kafka DLT message already exists eventId={} dltTopic={} id={}", eventId, dltTopic,
+		    existing.get().getId());
 	    return existing.get();
 	}
 
@@ -89,9 +92,9 @@ public class KafkaDltService {
 		.originalTopic(originalTopic).dltTopic(dltTopic).messageKey(messageKey).payload(payload)
 		.headers(toJson(headers)).errorMessage(safeErrorMessage(error)).retryCount(0)
 		.maxRetries(properties.getMaxRetries()).status(DltMessageStatus.PENDING)
-		.nextRetryAt(Instant.now().plusMillis(properties.getInitialDelayMs())).build();
+		.nextRetryAt(Instant.now().plusMillis(properties.getInitialDelayMs())).originalPartition(null).originalOffset(null).build();
 
-	KafkaDltMessage saved = repository.saveAndFlush(dltMessage);
+	KafkaDltMessage saved = repository.save(dltMessage);
 
 	try {
 	    JsonNode payloadNode = objectMapper.readTree(payload);
@@ -137,7 +140,6 @@ public class KafkaDltService {
 	    JsonNode payload = objectMapper.readTree(message.getPayload());
 	    Map<String, String> headers = readHeaders(message.getHeaders());
 	    send(message.getOriginalTopic(), message.getMessageKey(), payload, headers);
-
 	    message.setStatus(DltMessageStatus.REPUBLISHED);
 	    message.setResolvedAt(null);
 	    message.setNextRetryAt(null);
