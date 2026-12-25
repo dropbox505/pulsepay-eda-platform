@@ -79,7 +79,7 @@ public class NotificationEventConsumer {
                     .notificationType(NotificationType.EMAIL)
                     .subject("Welcome to PulsePay!")
                     .message(emailBody)
-                    .recipient(event.getCustomerId() + "@bank.com")
+                    .recipient(event.getCustomerEmail())
                     .status(NotificationStatus.PENDING)
                     .build();
 
@@ -95,7 +95,7 @@ public class NotificationEventConsumer {
                     .notificationType(NotificationType.SMS)
                     .subject("Account Opened")
                     .message(smsMessage)
-                    .recipient(event.getCustomerId())
+                    .recipient(event.getCustomerPhone())
                     .status(NotificationStatus.PENDING)
                     .build();
 
@@ -103,7 +103,7 @@ public class NotificationEventConsumer {
             notificationApplicationService.sendEmail(
                     emailRecord.getRecipient(),
                     emailRecord.getSubject(),
-                    emailRecord.getMessage()
+                    emailRecord.getMessage(),emailRecord
             );
             emailRecord.setStatus(NotificationStatus.SENT);
             emailRecord.setSentAt(LocalDateTime.now());

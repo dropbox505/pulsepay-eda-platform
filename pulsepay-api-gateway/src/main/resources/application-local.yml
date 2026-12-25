@@ -17,16 +17,16 @@ spring:
       server:
         webflux:
           routes:
-            - id: auth-service
+            - id: user-service
               # Eureka URI disabled: lb://pulsepay-user-service
               uri: ${pulsepay.services.user.url:http://localhost:8088}
               predicates:
-                - Path=/api/v1/auth/**
+                - Path=/api/v1/user/**
             - id: account-service
               # Eureka URI disabled: lb://pulsepay-account-service
               uri: ${pulsepay.services.account.url:http://localhost:8081}
               predicates:
-                - Path=/api/v1/accounts/**
+                - Path=/api/v1/account/**
             - id: kyc-service
               # Eureka URI disabled: lb://pulsepay-kyc-service
               uri: ${pulsepay.services.kyc.url:http://localhost:8082}
@@ -106,7 +106,7 @@ management:
 # eureka:
 #   client:
 #     service-url:
-#       defaultZone: ${EUREKA_CLIENT_SERVICEURL_DEFAULTZONE}
+#       defaultZone: ${EUREKA_CLIENT_SVC_URL}
 #     fetch-registry: true
 #     register-with-eureka: true
 #   instance:

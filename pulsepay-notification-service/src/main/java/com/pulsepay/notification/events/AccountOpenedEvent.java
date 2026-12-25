@@ -28,6 +28,8 @@ public class AccountOpenedEvent {
     private String customerId;
     private String customerName;
     private String accountNumber;
+    private String customerEmail;
+    private String customerPhone;
     private String accountType;
     private BigDecimal initialDeposit;
     private String currency;

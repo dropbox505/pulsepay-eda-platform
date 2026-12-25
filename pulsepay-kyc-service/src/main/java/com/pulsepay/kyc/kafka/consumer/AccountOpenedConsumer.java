@@ -5,6 +5,8 @@ import com.pulsepay.kyc.service.KycApplicationService;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+
+import org.apache.commons.lang3.StringUtils;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.kafka.annotation.KafkaListener;
@@ -77,30 +79,38 @@ public class AccountOpenedConsumer {
         // Extract fields from Avro event or generic record
         String accountId;
         String customerId;
+        String firstName = null;
+        String lastName = null;
         String customerName;
-        String email;
+        String customerEmail;
 
         if (event instanceof org.apache.avro.generic.GenericRecord genericRecord) {
             accountId = getString(genericRecord, "accountId");
             customerId = getString(genericRecord, "customerId");
-            customerName = getString(genericRecord, "customerName");
-            email = getString(genericRecord, "email");
+            firstName = getString(genericRecord, "firstName");
+            lastName = getString(genericRecord, "lastName");
+            customerEmail = getString(genericRecord, "customerEmail");
         } else if (event instanceof Map<?, ?> rawMap) {
             @SuppressWarnings("unchecked")
             Map<Object, Object> map = (Map<Object, Object>) rawMap;
             accountId = String.valueOf(map.getOrDefault("accountId", eventId));
             customerId = String.valueOf(map.getOrDefault("customerId", "UNKNOWN"));
-            customerName = String.valueOf(map.getOrDefault("customerName", "Unknown Customer"));
-            email = String.valueOf(map.getOrDefault("email", ""));
+            firstName = String.valueOf(map.getOrDefault("firstName", StringUtils.EMPTY));
+            lastName = String.valueOf(map.getOrDefault("lastName", StringUtils.EMPTY));
+            customerEmail = String.valueOf(map.getOrDefault("customerEmail", StringUtils.EMPTY));
         } else {
             log.warn("Unknown event type: {}, using eventId as accountId", event.getClass().getName());
             accountId = eventId;
             customerId = "UNKNOWN";
             customerName = "Unknown Customer";
-            email = "";
+            customerEmail = StringUtils.EMPTY;
         }
+        
+	customerName = StringUtils.defaultIfBlank(StringUtils
+		.joinWith(StringUtils.SPACE, StringUtils.trimToEmpty(firstName), StringUtils.trimToEmpty(lastName))
+		.trim(), "Unknown Customer");
 
-        KycRecord kycRecord = kycApplicationService.initiateKyc(accountId, customerId, customerName, email);
+        KycRecord kycRecord = kycApplicationService.initiateKyc(accountId, customerId, customerName, customerEmail);
         log.info("KYC initiated with kycId: {} for accountId: {}", kycRecord.getKycId(), accountId);
 
         // Trigger async verification

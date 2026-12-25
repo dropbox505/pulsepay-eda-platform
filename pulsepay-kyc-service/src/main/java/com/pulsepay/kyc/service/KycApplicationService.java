@@ -34,7 +34,7 @@ public class KycApplicationService {
 
     /** Initiates a new KYC record for the given account and customer, or returns the existing one if already present. */
     @Transactional
-    public KycRecord initiateKyc(String accountId, String customerId, String customerName, String email) {
+    public KycRecord initiateKyc(String accountId, String customerId, String customerName, String customerEmail) {
         log.info("Initiating KYC for accountId: {}, customerId: {}", accountId, customerId);
 
         if (kycRecordRepository.existsByAccountId(accountId)) {
@@ -47,7 +47,7 @@ public class KycApplicationService {
                 .accountId(accountId)
                 .customerId(customerId)
                 .customerName(customerName)
-                .email(email)
+                .email(customerEmail)
                 .kycStatus(KycStatus.PENDING)
                 .riskScore(0)
                 .build();

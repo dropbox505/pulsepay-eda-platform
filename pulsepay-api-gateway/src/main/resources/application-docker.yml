@@ -1,0 +1,199 @@
+spring:
+  main:
+    allow-bean-definition-overriding: true
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT}
+      password: ${REDIS_PASSWORD}
+      timeout: 3000ms
+      lettuce:
+        pool:
+          max-active: 8
+          max-idle: 4
+          min-idle: 1
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: user-service
+              # Eureka URI disabled: lb://pulsepay-user-service
+              uri: ${pulsepay.services.user.url:http://localhost:8088}
+              predicates:
+                - Path=/api/v1/user/**
+            - id: account-service
+              # Eureka URI disabled: lb://pulsepay-account-service
+              uri: ${pulsepay.services.account.url:http://localhost:8081}
+              predicates:
+                - Path=/api/v1/account/**
+            - id: kyc-service
+              # Eureka URI disabled: lb://pulsepay-kyc-service
+              uri: ${pulsepay.services.kyc.url:http://localhost:8082}
+              predicates:
+                - Path=/api/v1/kyc/**
+            - id: notification-service
+              # Eureka URI disabled: lb://pulsepay-notification-service
+              uri: ${pulsepay.services.notification.url:http://localhost:8083}
+              predicates:
+                - Path=/api/v1/notifications/**
+            - id: fraud-service
+              # Eureka URI disabled: lb://pulsepay-fraud-service
+              uri: ${pulsepay.services.fraud.url:http://localhost:8084}
+              predicates:
+                - Path=/api/v1/fraud/**
+            - id: audit-service
+              # Eureka URI disabled: lb://pulsepay-audit-service
+              uri: ${pulsepay.services.audit.url:http://localhost:8085}
+              predicates:
+                - Path=/api/v1/audit/**
+            - id: analytics-service
+              # Eureka URI disabled: lb://pulsepay-analytics-service
+              uri: ${pulsepay.services.analytics.url:http://localhost:8086}
+              predicates:
+                - Path=/api/v1/analytics/**
+            - id: transaction-service
+              # Eureka URI disabled: lb://pulsepay-transaction-service
+              uri: ${pulsepay.services.transaction.url:http://localhost:8087}
+              predicates:
+                - Path=/api/v1/transactions/**
+            - id: user-service
+              # Eureka URI disabled: lb://pulsepay-user-service
+              uri: ${pulsepay.services.user.url:http://localhost:8088}
+              predicates:
+                - Path=/api/v1/users/**
+            - id: user-service-welcome
+              # Eureka URI disabled: lb://pulsepay-user-service
+              uri: ${pulsepay.services.user.url:http://localhost:8088}
+              predicates:
+                - Path=/api/v1/user/welcome
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowedOrigins:
+              - "http://localhost:3000"
+              - "http://localhost:5173"
+            allowedMethods:
+              - GET
+              - POST
+              - PUT
+              - DELETE
+              - OPTIONS
+            allowedHeaders: "*"
+            allowCredentials: true
+            maxAge: 3600
+
+jwt:
+  secret: ${JWT_SECRET}
+  expiration: 86400000
+
+management:
+#  tracing:
+#    sampling:
+#      probability: 1.0
+#  zipkin:
+#    tracing:
+#      endpoint: ${ZIPKIN_TRACING_ENDPOINT:http://localhost:9411/api/v2/spans}
+  endpoints:
+    web:
+      exposure:
+        include: [health, info, metrics]
+  endpoint:
+    health:
+      show-details: when-authorized
+
+# Temporarily disabled for standalone testing.
+# eureka:
+#   client:
+#     service-url:
+#       defaultZone: ${EUREKA_CLIENT_SVC_URL}
+#     fetch-registry: true
+#     register-with-eureka: true
+#   instance:
+#     prefer-ip-address: true
+
+
+# Resilience policies for downstream service routes.
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        register-health-indicator: true
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 20
+        minimum-number-of-calls: 10
+        failure-rate-threshold: 50
+        slow-call-rate-threshold: 80
+        slow-call-duration-threshold: 3s
+        wait-duration-in-open-state: 30s
+        permitted-number-of-calls-in-half-open-state: 5
+        automatic-transition-from-open-to-half-open-enabled: true
+    instances:
+      account-cb:
+        base-config: default
+      kyc-cb:
+        base-config: default
+      fraud-cb:
+        base-config: default
+        failure-rate-threshold: 30
+        wait-duration-in-open-state: 20s
+      notification-cb:
+        base-config: default
+      audit-cb:
+        base-config: default
+      analytics-cb:
+        base-config: default
+        failure-rate-threshold: 70
+      user-cb:
+        base-config: default
+      transaction-cb:
+        base-config: default
+        failure-rate-threshold: 30
+        wait-duration-in-open-state: 15s
+  timelimiter:
+    configs:
+      default:
+        timeout-duration: 5s
+        cancel-running-future: true
+    instances:
+      account-cb:
+        timeout-duration: 5s
+      kyc-cb:
+        timeout-duration: 10s
+      fraud-cb:
+        timeout-duration: 3s
+      notification-cb:
+        timeout-duration: 5s
+      audit-cb:
+        timeout-duration: 5s
+      analytics-cb:
+        timeout-duration: 15s
+      transaction-cb:
+        timeout-duration: 5s
+  retry:
+    configs:
+      default:
+        max-attempts: 3
+        wait-duration: 500ms
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
+        retry-exceptions:
+          - java.io.IOException
+          - java.util.concurrent.TimeoutException
+          - org.springframework.cloud.gateway.support.NotFoundException
+        ignore-exceptions:
+          - com.pulsepay.gateway.exception.AuthenticationException
+    instances:
+      account-service:
+        base-config: default
+      kyc-service:
+        base-config: default
+      fraud-service:
+        base-config: default
+        max-attempts: 2
+      notification-service:
+        base-config: default
+      audit-service:
+        base-config: default
+      analytics-service:
+        base-config: default
